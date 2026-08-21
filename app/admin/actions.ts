@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "../lib/supabase/server";
@@ -64,6 +65,35 @@ async function ensureCategoryExists(supabase: Awaited<ReturnType<typeof createSu
   if (!data) invalidInput("Category does not exist");
 }
 
+const maxImageSize = 5 * 1024 * 1024;
+const allowedImageTypes = new Map([
+  ["image/jpeg", "jpg"],
+  ["image/png", "png"],
+  ["image/webp", "webp"],
+]);
+
+function getImageFile(formData: FormData) {
+  const value = formData.get("image_file");
+  if (!(value instanceof File) || value.size === 0) return null;
+  const extension = allowedImageTypes.get(value.type);
+  if (!extension) invalidInput("Invalid image type");
+  if (value.size > maxImageSize) invalidInput("Image is too large");
+  return { file: value, extension };
+}
+
+function storagePathFromUrl(value: string | null) {
+  if (!value) return null;
+  const marker = "/storage/v1/object/public/product-images/";
+  return value.includes(marker) ? value.split(marker)[1] : value;
+}
+
+async function removeStoredImage(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, value: string | null) {
+  const path = storagePathFromUrl(value);
+  if (!path) return;
+  const { error } = await supabase.storage.from("product-images").remove([path]);
+  if (error) console.error("Product image cleanup failed", error);
+}
+
 export async function signOutAdmin() {
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
@@ -74,6 +104,17 @@ export async function signOutAdmin() {
 export async function saveProduct(formData: FormData) {
   const supabase = await requireAdminClient();
   const id = optionalText(formData, "id");
+  const image = getImageFile(formData);
+  const removeImage = formData.get("remove_image") === "on";
+  let previousImageUrl: string | null = null;
+  if (id) {
+    const { data, error } = await supabase.from("products").select("image_url").eq("id", id).maybeSingle();
+    if (error) {
+      console.error("Product image lookup failed", error);
+      throw new Error("Could not load product image");
+    }
+    previousImageUrl = data?.image_url ?? null;
+  }
   const payload = {
     category_id: requiredText(formData, "category_id"),
     name_es: requiredText(formData, "name_es"),
@@ -81,18 +122,57 @@ export async function saveProduct(formData: FormData) {
     description_es: requiredText(formData, "description_es"),
     description_ar: requiredText(formData, "description_ar"),
     price_cents: eurosToCents(formData),
-    image_url: optionalText(formData, "image_url"),
+    image_url: previousImageUrl,
     available: formData.get("available") === "on",
     featured: formData.get("featured") === "on",
     sort_order: integerValue(formData, "sort_order"),
   };
   await ensureCategoryExists(supabase, payload.category_id);
-  const result = id
-    ? await supabase.from("products").update(payload).eq("id", id)
-    : await supabase.from("products").insert(payload);
-  if (result.error) {
-    console.error("Product mutation failed", result.error);
-    throw new Error("Could not save product");
+  if (removeImage && !image) payload.image_url = null;
+
+  let productId = id;
+  if (id) {
+    const { error } = await supabase.from("products").update(payload).eq("id", id);
+    if (error) {
+      console.error("Product mutation failed", error);
+      throw new Error("Could not save product");
+    }
+  } else {
+    const { data, error } = await supabase.from("products").insert(payload).select("id").single();
+    if (error || !data) {
+      console.error("Product creation failed", error);
+      throw new Error("Could not save product");
+    }
+    productId = data.id;
+  }
+
+  if (image && productId) {
+    const path = `${productId}/${randomUUID()}.${image.extension}`;
+    const { error: uploadError } = await supabase.storage.from("product-images").upload(path, image.file, { contentType: image.file.type, upsert: false });
+    if (uploadError) {
+      console.error("Product image upload failed", {
+        fileName: image.file.name,
+        fileType: image.file.type,
+        fileSize: image.file.size,
+        storagePath: path,
+        message: uploadError.message,
+      });
+      if (!id) await supabase.from("products").delete().eq("id", productId);
+      throw new Error(process.env.NODE_ENV === "development"
+        ? `Storage upload failed: ${uploadError.message} | file=${image.file.name} | type=${image.file.type} | size=${image.file.size} | path=${path}`
+        : "Could not upload product image");
+    }
+    const { data: publicUrlData } = supabase.storage.from("product-images").getPublicUrl(path);
+    const { error: imageUpdateError } = await supabase.from("products").update({ image_url: publicUrlData.publicUrl }).eq("id", productId);
+    if (imageUpdateError) {
+      await removeStoredImage(supabase, publicUrlData.publicUrl);
+      if (!id) await supabase.from("products").delete().eq("id", productId);
+      console.error("Product image reference update failed", imageUpdateError);
+      throw new Error("Could not save product image");
+    }
+    if (previousImageUrl) await removeStoredImage(supabase, previousImageUrl);
+  } else if (removeImage && previousImageUrl) {
+    await removeStoredImage(supabase, previousImageUrl);
   }
   revalidatePath("/admin");
   revalidatePath("/");
@@ -101,11 +181,17 @@ export async function saveProduct(formData: FormData) {
 export async function deleteProduct(formData: FormData) {
   const supabase = await requireAdminClient();
   const id = requiredText(formData, "id");
+  const { data: product, error: lookupError } = await supabase.from("products").select("image_url").eq("id", id).maybeSingle();
+  if (lookupError) {
+    console.error("Product lookup failed", lookupError);
+    throw new Error("Could not delete product");
+  }
   const { error } = await supabase.from("products").delete().eq("id", id);
   if (error) {
     console.error("Product deletion failed", error);
     throw new Error("Could not delete product");
   }
+  if (product?.image_url) await removeStoredImage(supabase, product.image_url);
   revalidatePath("/admin");
   revalidatePath("/");
 }

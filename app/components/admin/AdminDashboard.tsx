@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { deleteCategory, deleteProduct, saveCategory, saveProduct, signOutAdmin } from "../../admin/actions";
@@ -25,7 +26,15 @@ export function AdminDashboard({ admin, products, categories, error }: AdminDash
     setSuccessMessage("");
     startTransition(async () => {
       try { await action(formData); setProductId(null); setCategoryId(null); setSuccessMessage(copy.admin.saved); router.refresh(); }
-      catch (error) { setActionError(error instanceof Error && error.message === "CATEGORY_HAS_PRODUCTS" ? copy.admin.categoryHasProducts : copy.admin.requestError); }
+      catch (error) {
+        if (error instanceof Error && error.message === "CATEGORY_HAS_PRODUCTS") {
+          setActionError(copy.admin.categoryHasProducts);
+        } else if (process.env.NODE_ENV === "development" && error instanceof Error) {
+          setActionError(error.message);
+        } else {
+          setActionError(copy.admin.requestError);
+        }
+      }
     });
   }
 
@@ -59,7 +68,10 @@ function ProductManager({ products, categories, editingId, setEditingId, copy, p
 }
 
 function ProductForm({ product, categories, copy, pending, onSave, onCancel }: { product?: AdminRow; categories: AdminRow[]; copy: ManagerCopy; pending: boolean; onSave: ActionRunner; onCancel: () => void }) {
-  return <form className="admin-editor admin-form" onSubmit={(event) => { event.preventDefault(); onSave(saveProduct, new FormData(event.currentTarget)); }}><input name="id" type="hidden" value={String(product?.id ?? "")} /><label>{copy.nameEs}<input defaultValue={String(product?.name_es ?? "")} name="name_es" required /></label><label>{copy.nameAr}<input defaultValue={String(product?.name_ar ?? "")} name="name_ar" required /></label><label>{copy.descriptionEs}<textarea defaultValue={String(product?.description_es ?? "")} name="description_es" required /></label><label>{copy.descriptionAr}<textarea defaultValue={String(product?.description_ar ?? "")} name="description_ar" required /></label><label>{copy.category}<select defaultValue={String(product?.category_id ?? categories[0]?.id ?? "")} name="category_id" required>{categories.map((category) => <option key={String(category.id)} value={String(category.id)}>{String(category.name_es)}</option>)}</select></label><label>{copy.priceEuros}<input defaultValue={product?.price_cents == null ? "" : (Number(product.price_cents) / 100).toFixed(2)} min="0" name="price_euros" step="0.01" type="number" /></label><label>{copy.imageUrl}<input defaultValue={String(product?.image_url ?? "")} name="image_url" type="url" /></label><label>{copy.sortOrder}<input defaultValue={String(product?.sort_order ?? 0)} min="0" name="sort_order" type="number" /></label><label className="admin-checkbox"><input defaultChecked={product?.available !== false} name="available" type="checkbox" />{copy.available}</label><label className="admin-checkbox"><input defaultChecked={Boolean(product?.featured)} name="featured" type="checkbox" />{copy.featured}</label><div className="admin-editor-actions"><button className="button-primary" disabled={pending} type="submit">{copy.save}</button><button className="button-secondary" onClick={onCancel} type="button">{copy.cancel}</button></div></form>;
+  const [preview, setPreview] = useState(String(product?.image_url ?? ""));
+  const [fileError, setFileError] = useState("");
+
+  return <form className="admin-editor admin-form" encType="multipart/form-data" onSubmit={(event) => { event.preventDefault(); if (!fileError) onSave(saveProduct, new FormData(event.currentTarget)); }}><input name="id" type="hidden" value={String(product?.id ?? "")} /><label>{copy.nameEs}<input defaultValue={String(product?.name_es ?? "")} name="name_es" required /></label><label>{copy.nameAr}<input defaultValue={String(product?.name_ar ?? "")} name="name_ar" required /></label><label>{copy.descriptionEs}<textarea defaultValue={String(product?.description_es ?? "")} name="description_es" required /></label><label>{copy.descriptionAr}<textarea defaultValue={String(product?.description_ar ?? "")} name="description_ar" required /></label><label>{copy.category}<select defaultValue={String(product?.category_id ?? categories[0]?.id ?? "")} name="category_id" required>{categories.map((category) => <option key={String(category.id)} value={String(category.id)}>{String(category.name_es)}</option>)}</select></label><label>{copy.priceEuros}<input defaultValue={product?.price_cents == null ? "" : (Number(product.price_cents) / 100).toFixed(2)} min="0" name="price_euros" step="0.01" type="number" /></label><label>{copy.imageUpload}<input accept="image/jpeg,image/png,image/webp" name="image_file" onChange={(event) => { const file = event.target.files?.[0]; setFileError(""); if (!file) { setPreview(String(product?.image_url ?? "")); return; } if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setFileError(copy.imageTypeError); setPreview(""); return; } if (file.size > 5 * 1024 * 1024) { setFileError(copy.imageSizeError); setPreview(""); return; } setPreview(URL.createObjectURL(file)); }} type="file" /></label>{preview ? <div className="admin-image-preview"><span>{product?.image_url && !fileError ? copy.currentImage : copy.imageUpload}</span><Image alt={copy.imageUpload} height={192} src={preview} unoptimized width={256} /></div> : null}{fileError ? <p className="admin-error" role="alert">{fileError}</p> : null}{product?.image_url ? <label className="admin-checkbox"><input name="remove_image" type="checkbox" />{copy.imageRemove}</label> : null}<label>{copy.sortOrder}<input defaultValue={String(product?.sort_order ?? 0)} min="0" name="sort_order" type="number" /></label><label className="admin-checkbox"><input defaultChecked={product?.available !== false} name="available" type="checkbox" />{copy.available}</label><label className="admin-checkbox"><input defaultChecked={Boolean(product?.featured)} name="featured" type="checkbox" />{copy.featured}</label><div className="admin-editor-actions"><button className="button-primary" disabled={pending || Boolean(fileError)} type="submit">{copy.save}</button><button className="button-secondary" onClick={onCancel} type="button">{copy.cancel}</button></div></form>;
 }
 
 function CategoryManager({ categories, editingId, setEditingId, copy, pending, onSave }: { categories: AdminRow[]; editingId: string | null; setEditingId: (id: string | null) => void; copy: ManagerCopy; pending: boolean; onSave: ActionRunner }) {
