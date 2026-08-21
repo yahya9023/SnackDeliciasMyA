@@ -292,6 +292,9 @@ button:focus-visible {
   .admin-login-card h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 6vw, 3rem); line-height: 1; margin-top: 1rem; }
   .admin-login-card .eyebrow { margin-top: 3rem; }
   .admin-muted { color: var(--muted); line-height: 1.6; margin-top: 1rem; }
+  .admin-text-link { color: var(--primary); font-size: 0.8rem; font-weight: 700; text-align: center; }
+  .admin-text-link:hover { color: var(--primary-dark); }
+  .admin-back-link { display: block; margin-top: 1.25rem; }
   .admin-form { display: grid; gap: 1rem; margin-top: 1.5rem; }
   .admin-form label { display: grid; font-size: 0.78rem; font-weight: 700; gap: 0.45rem; }
   .admin-form input, .admin-form textarea, .admin-form select { background: var(--surface); border: 1px solid var(--border); border-radius: 0.6rem; color: var(--foreground); font: inherit; min-height: 2.8rem; padding: 0.65rem 0.75rem; width: 100%; }

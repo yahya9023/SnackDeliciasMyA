@@ -9,13 +9,21 @@ The SQL migration in `migrations/20260821000100_initial_schema.sql` creates the 
 3. Run the complete migration file.
 4. In Supabase Auth, create an admin user.
 5. Insert that Auth user's UUID and email into `public.admin_users` with the desired role. Do this only through the SQL Editor or a protected server-side operation.
-6. Copy `.env.example` to `.env.local` and set the project URL and anon key. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only and never commit `.env.local`.
+6. Copy `.env.example` to `.env.local` and set the project URL and publishable key. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only and never commit `.env.local`.
 
 Required variables:
 
 - `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY` for future server-only administrative operations
+
+## Auth redirect configuration
+
+In Supabase Dashboard, open **Authentication → URL Configuration** and add this local redirect URL to **Redirect URLs**:
+
+`http://localhost:3000/auth/reset-password`
+
+The application builds the reset redirect from the current browser origin, so no production domain is assumed. Configure the production URL separately when deployment exists.
 
 The current local configuration must use the exact name `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. If an older `NEXT_PUBLIC_SUPABASE_ANON_KEY` entry exists, rename only the variable name while preserving its `sb_publishable_...` value.
 

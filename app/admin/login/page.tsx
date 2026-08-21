@@ -52,6 +52,7 @@ export default function AdminLoginPage() {
           <label>{copy.admin.password}<input autoComplete="current-password" name="password" required type="password" /></label>
           {error ? <p className="admin-error" role="alert">{error}</p> : null}
           <button className="button-primary" disabled={loading} type="submit">{loading ? copy.admin.loggingIn : copy.admin.login}</button>
+          <Link className="admin-text-link" href="/auth/forgot-password">{copy.admin.forgotPassword}</Link>
         </form>
       </div>
     </main>
