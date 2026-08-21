@@ -1,52 +1,94 @@
 "use client";
 
+import { CategoryCard } from "./components/home/CategoryCard";
+import { FeaturePanel } from "./components/home/FeaturePanel";
+import { HomeFooter } from "./components/home/HomeFooter";
+import { HomeHeader } from "./components/home/HomeHeader";
+import { ImagePlaceholder } from "./components/home/ImagePlaceholder";
+import { ProductCard } from "./components/home/ProductCard";
 import { useLanguage } from "./components/i18n/LanguageProvider";
 import { Button } from "./components/ui/Button";
-import { Card } from "./components/ui/Card";
-import { LanguageSwitcher } from "./components/ui/LanguageSwitcher";
 
 export default function Home() {
   const { copy } = useLanguage();
 
   return (
     <main>
-      <header className="page-container flex items-center justify-between py-6">
-        <a className="font-bold tracking-tight" href="#foundation">
-          Snack <span className="text-primary">Delicias</span> MyA
-        </a>
-        <div className="flex items-center gap-5">
-          <span className="eyebrow hidden sm:inline">{copy.header.kicker}</span>
-          <LanguageSwitcher />
-        </div>
-      </header>
+      <HomeHeader />
 
-      <section className="section-spacing border-y border-border" id="foundation">
-        <div className="page-container">
-          <p className="eyebrow mb-5">{copy.hero.kicker}</p>
-          <h1 className="display-heading max-w-4xl">{copy.hero.title}</h1>
-          <p className="mt-7 max-w-xl text-lg leading-8 text-muted">
-            {copy.hero.description}
-          </p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Button href="#components">{copy.hero.primaryAction}</Button>
-            <Button href="#components" variant="secondary">{copy.hero.secondaryAction}</Button>
+      <section className="hero-section" id="home">
+        <div className="page-container hero-section__inner">
+          <div className="hero-section__copy">
+            <p className="eyebrow">{copy.hero.kicker}</p>
+            <h1 className="display-heading">{copy.hero.title}</h1>
+            <p className="hero-section__description">{copy.hero.description}</p>
+            <div className="hero-section__actions">
+              <Button href="#menu">{copy.hero.primaryAction}</Button>
+              <Button href="#about" variant="secondary">{copy.hero.secondaryAction}</Button>
+            </div>
+          </div>
+          <div className="hero-section__visual">
+            <ImagePlaceholder label={copy.hero.placeholder} tone="terracotta" />
+            <span className="hero-section__note">{copy.hero.note}</span>
+            <span className="hero-section__badge">M<br /><small>MyA</small></span>
           </div>
         </div>
       </section>
 
-      <section className="section-spacing" id="components">
+      <section className="section-spacing" id="menu">
         <div className="page-container">
-          <div className="mb-10 max-w-xl">
-            <p className="eyebrow mb-3">{copy.components.kicker}</p>
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{copy.components.title}</h2>
+          <div className="section-intro">
+            <div>
+              <p className="eyebrow">{copy.categories.kicker}</p>
+              <h2>{copy.categories.title}</h2>
+            </div>
+            <p>{copy.categories.description}</p>
           </div>
-          <div className="grid gap-5 md:grid-cols-3">
-            {copy.components.cards.map((card) => (
-              <Card key={card.label} {...card} />
+          <div className="category-grid">
+            {copy.categories.items.map((category) => (
+              <CategoryCard key={category.label} {...category} />
             ))}
           </div>
         </div>
       </section>
+
+      <section className="section-spacing section-tinted">
+        <div className="page-container">
+          <div className="section-intro section-intro--favorites">
+            <div>
+              <p className="eyebrow">{copy.favorites.kicker}</p>
+              <h2>{copy.favorites.title}</h2>
+            </div>
+            <div>
+              <p>{copy.favorites.description}</p>
+              <a className="text-link" href="#menu">{copy.favorites.action}<span aria-hidden="true"> ↗</span></a>
+            </div>
+          </div>
+          <div className="product-grid">
+            {copy.favorites.items.map((product) => (
+              <ProductCard key={product.label} {...product} placeholder={copy.favorites.placeholder} action={copy.favorites.add} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section-spacing" id="about">
+        <div className="page-container feature-stack">
+          <FeaturePanel {...copy.moroccan} id="moroccan" variant="moroccan" />
+          <FeaturePanel {...copy.fastFood} id="fast-food" variant="fast" />
+        </div>
+      </section>
+
+      <section className="final-cta">
+        <div className="page-container final-cta__inner">
+          <p className="eyebrow">{copy.finalCta.kicker}</p>
+          <h2>{copy.finalCta.title}</h2>
+          <p>{copy.finalCta.description}</p>
+          <Button href="#menu">{copy.finalCta.action}</Button>
+        </div>
+      </section>
+
+      <HomeFooter />
     </main>
   );
 }

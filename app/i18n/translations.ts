@@ -2,55 +2,157 @@ export const locales = ["es", "ar"] as const;
 
 export type Locale = (typeof locales)[number];
 
-export const translations = {
-  es: {
-    language: {
-      label: "Idioma",
-      switchTo: "العربية",
-    },
-    header: { kicker: "Base de diseño" },
-    hero: {
-      kicker: "Comida reconfortante marroquí",
-      title: "Una base cálida para algo delicioso.",
-      description:
-        "Un lenguaje visual pensado para dulces marroquíes, comida callejera y el espíritu generoso de Snack Delicias MyA.",
-      primaryAction: "Acción principal",
-      secondaryAction: "Acción secundaria",
-    },
-    components: {
-      kicker: "Componentes principales",
-      title: "Simple, táctil y listo para reutilizar.",
-      cards: [
-        { label: "01", title: "Paleta cálida", description: "El rojo especiado lidera la experiencia y el azafrán queda reservado para los momentos que merecen atención." },
-        { label: "02", title: "Jerarquía clara", description: "Una tipografía expresiva se combina con una sans-serif serena para facilitar la lectura." },
-        { label: "03", title: "Estructura suave", description: "Bordes redondeados, líneas finas y sombras contenidas mantienen la interfaz cercana." },
-      ],
-    },
-  },
-  ar: {
-    language: {
-      label: "اللغة",
-      switchTo: "Español",
-    },
-    header: { kicker: "أساس التصميم" },
-    hero: {
-      kicker: "مأكولات مغربية تبعث على الراحة",
-      title: "أساس دافئ لشيء شهي.",
-      description:
-        "لغة بصرية مدروسة للحلويات المغربية وأطعمة الشارع وروح الكرم في Snack Delicias MyA.",
-      primaryAction: "الإجراء الأساسي",
-      secondaryAction: "الإجراء الثانوي",
-    },
-    components: {
-      kicker: "المكونات الأساسية",
-      title: "بسيط وملموس وجاهز لإعادة الاستخدام.",
-      cards: [
-        { label: "٠١", title: "لوحة دافئة", description: "يقود الأحمر المستوحى من التوابل التجربة، بينما يُستخدم الزعفران للحظات التي تستحق الانتباه." },
-        { label: "٠٢", title: "تسلسل واضح", description: "يتناغم الخط التعبيري مع خط sans-serif هادئ لتسهيل القراءة." },
-        { label: "٠٣", title: "بنية ناعمة", description: "تحافظ الحواف المستديرة والخطوط الرقيقة والظلال الهادئة على واجهة ودودة." },
-      ],
-    },
-  },
-} satisfies Record<Locale, unknown>;
+type TranslationCategory = {
+  label: string;
+  title: string;
+  description: string;
+  tone: string;
+};
 
-export type TranslationCopy = (typeof translations)[Locale];
+type TranslationProduct = {
+  label: string;
+  title: string;
+  description: string;
+  category: string;
+};
+
+export type TranslationCopy = {
+  language: { label: string; switchTo: string };
+  navigation: {
+    home: string;
+    menu: string;
+    about: string;
+    contact: string;
+    open: string;
+    close: string;
+    menuCta: string;
+  };
+  hero: {
+    kicker: string;
+    title: string;
+    description: string;
+    primaryAction: string;
+    secondaryAction: string;
+    placeholder: string;
+    note: string;
+  };
+  categories: {
+    kicker: string;
+    title: string;
+    description: string;
+    items: TranslationCategory[];
+  };
+  favorites: {
+    kicker: string;
+    title: string;
+    description: string;
+    action: string;
+    placeholder: string;
+    add: string;
+    items: TranslationProduct[];
+  };
+  moroccan: {
+    kicker: string;
+    title: string;
+    description: string;
+    action: string;
+    placeholder: string;
+    stamp: string;
+  };
+  fastFood: {
+    kicker: string;
+    title: string;
+    description: string;
+    action: string;
+    placeholder: string;
+    tags: string[];
+  };
+  finalCta: {
+    kicker: string;
+    title: string;
+    description: string;
+    action: string;
+  };
+  footer: {
+    description: string;
+    explore: string;
+    contact: string;
+    placeholders: {
+      address: string;
+      phone: string;
+      hours: string;
+      social: string;
+    };
+    rights: string;
+  };
+};
+
+const spanish: TranslationCopy = {
+  language: { label: "Idioma", switchTo: "العربية" },
+  navigation: { home: "Inicio", menu: "Menú", about: "Sobre nosotros", contact: "Contacto", open: "Abrir menú", close: "Cerrar menú", menuCta: "Ver menú" },
+  hero: { kicker: "Hecho para compartir", title: "Sabores que hacen volver", description: "Especialidades marroquíes, tacos, burgers, pizzas, dulces y mucho más.", primaryAction: "Ver menú", secondaryAction: "Descubrir nuestras especialidades", placeholder: "Aquí irá la fotografía principal del restaurante", note: "SABORES DE MARRUECOS · ACTITUD DE SNACK" },
+  categories: {
+    kicker: "Para cada antojo", title: "Un menú con muchas historias que contar.", description: "De la pastilla familiar al taco que te salva la noche, hay un sabor esperándote.",
+    items: [
+      { label: "01", title: "Especialidades marroquíes", description: "Recetas llenas de aroma y memoria.", tone: "terracotta" },
+      { label: "02", title: "Dulces marroquíes", description: "Pequeños bocados para celebrar.", tone: "saffron" },
+      { label: "03", title: "Tacos", description: "Crujientes, generosos y con carácter.", tone: "olive" },
+      { label: "04", title: "Burgers", description: "Clásicos con nuestro toque.", tone: "charcoal" },
+      { label: "05", title: "Pizza", description: "Para compartir, o no.", tone: "rose" },
+      { label: "06", title: "Zumos y bebidas", description: "El frescor que completa el plan.", tone: "mint" },
+    ],
+  },
+  favorites: {
+    kicker: "Los favoritos", title: "Más pedidos", description: "Lo que vuelve a la mesa una y otra vez.", action: "Ver todo el menú", placeholder: "Imagen pendiente", add: "Descubrir",
+    items: [
+      { label: "01", title: "Tacos gratinados", description: "Relleno generoso, salsa y una capa dorada irresistible.", category: "Tacos" },
+      { label: "02", title: "Tacos pizza", description: "El encuentro perfecto entre dos antojos.", category: "Tacos" },
+      { label: "03", title: "Pastilla", description: "Capas delicadas y el contraste dulce-salado de Marruecos.", category: "Marruecos" },
+      { label: "04", title: "Msemen", description: "Hojaldre marroquí para empezar el día con calma.", category: "Marruecos" },
+      { label: "05", title: "Briwat", description: "Crujiente por fuera, lleno de sabor por dentro.", category: "Dulces" },
+      { label: "06", title: "Ghriyba", description: "Un bocado dulce, casero y delicadamente quebradizo.", category: "Dulces" },
+    ],
+  },
+  moroccan: { kicker: "Desde Marruecos, con cariño", title: "El sabor de Marruecos", description: "Descubre nuestras especialidades marroquíes, preparadas para compartir momentos y sabores.", action: "Descubrir especialidades", placeholder: "Aquí irá una imagen de nuestras especialidades marroquíes", stamp: "Recetas con historia" },
+  fastFood: { kicker: "El lado snack", title: "Antojos con actitud", description: "Tacos, tacos gratinados, tacos pizza, burgers y pizza para cuando quieres algo contundente.", action: "Explorar el lado snack", placeholder: "Aquí irá una imagen de nuestros snacks", tags: ["Tacos", "Gratinados", "Burgers", "Pizza"] },
+  finalCta: { kicker: "Tu próximo antojo empieza aquí", title: "¿Qué te apetece hoy?", description: "Descubre todo lo que tenemos preparado para ti.", action: "Ver el menú" },
+  footer: { description: "Especialidades marroquíes y favoritos de snack, preparados para disfrutarlos a tu manera.", explore: "Explorar", contact: "Información", placeholders: { address: "Dirección próximamente", phone: "Teléfono próximamente", hours: "Horarios próximamente", social: "Redes sociales próximamente" }, rights: "Todos los derechos reservados." },
+};
+
+const arabic: TranslationCopy = {
+  language: { label: "اللغة", switchTo: "Español" },
+  navigation: { home: "الرئيسية", menu: "القائمة", about: "من نحن", contact: "اتصل بنا", open: "فتح القائمة", close: "إغلاق القائمة", menuCta: "عرض القائمة" },
+  hero: { kicker: "صُنع للمشاركة", title: "نكهات تجعلك تعود من جديد", description: "تخصصات مغربية، تاكوس، برغر، بيتزا، حلويات وأكثر بكثير.", primaryAction: "عرض القائمة", secondaryAction: "اكتشف تخصصاتنا", placeholder: "ستُضاف هنا الصورة الرئيسية للمطعم", note: "نكهات المغرب · روح السناك" },
+  categories: {
+    kicker: "لكل رغبة", title: "قائمة تحمل الكثير من الحكايات.", description: "من البسطيلة العائلية إلى التاكو الذي ينقذ ليلتك، هناك نكهة بانتظارك.",
+    items: [
+      { label: "٠١", title: "تخصصات مغربية", description: "وصفات غنية بالعطر والذكريات.", tone: "terracotta" },
+      { label: "٠٢", title: "حلويات مغربية", description: "لقيمات صغيرة للاحتفال.", tone: "saffron" },
+      { label: "٠٣", title: "تاكوس", description: "مقرمشة وسخية ومليئة بالشخصية.", tone: "olive" },
+      { label: "٠٤", title: "برغر", description: "كلاسيكيات بلمستنا الخاصة.", tone: "charcoal" },
+      { label: "٠٥", title: "بيتزا", description: "للمشاركة، أو لا.", tone: "rose" },
+      { label: "٠٦", title: "عصائر ومشروبات", description: "انتعاش يكمل خطتك.", tone: "mint" },
+    ],
+  },
+  favorites: {
+    kicker: "المفضلة", title: "الأكثر طلباً", description: "ما يعود إلى المائدة مرة بعد مرة.", action: "عرض القائمة كاملة", placeholder: "صورة قريباً", add: "اكتشف",
+    items: [
+      { label: "٠١", title: "تاكوس غراتان", description: "حشوة سخية وصلصة وطبقة ذهبية لا تقاوم.", category: "تاكوس" },
+      { label: "٠٢", title: "تاكوس بيتزا", description: "اللقاء المثالي بين رغبتين.", category: "تاكوس" },
+      { label: "٠٣", title: "بسطيلة", description: "طبقات رقيقة وتباين حلو ومالح من المغرب.", category: "مغرب" },
+      { label: "٠٤", title: "مسمن", description: "فطيرة مغربية لبدء اليوم بهدوء.", category: "مغرب" },
+      { label: "٠٥", title: "بريوات", description: "مقرمشة من الخارج ومليئة بالنكهة من الداخل.", category: "حلويات" },
+      { label: "٠٦", title: "غريبة", description: "لقمة حلوة منزلية هشة برقة.", category: "حلويات" },
+    ],
+  },
+  moroccan: { kicker: "من المغرب، بمحبة", title: "نكهة المغرب", description: "اكتشف تخصصاتنا المغربية المحضرة لمشاركة اللحظات والنكهات.", action: "اكتشف التخصصات", placeholder: "ستُضاف هنا صورة لتخصصاتنا المغربية", stamp: "وصفات لها حكاية" },
+  fastFood: { kicker: "جانب السناك", title: "رغبات بشخصية", description: "تاكوس، تاكوس غراتان، تاكوس بيتزا، برغر وبيتزا عندما ترغب في وجبة مشبعة.", action: "استكشف جانب السناك", placeholder: "ستُضاف هنا صورة سناكاتنا", tags: ["تاكوس", "غراتان", "برغر", "بيتزا"] },
+  finalCta: { kicker: "رغبتك القادمة تبدأ هنا", title: "ماذا تشتهي اليوم؟", description: "اكتشف كل ما حضرناه لك.", action: "عرض القائمة" },
+  footer: { description: "تخصصات مغربية ومفضلات السناك، محضرة لتستمتع بها بطريقتك.", explore: "استكشف", contact: "معلومات", placeholders: { address: "العنوان قريباً", phone: "الهاتف قريباً", hours: "ساعات العمل قريباً", social: "وسائل التواصل قريباً" }, rights: "جميع الحقوق محفوظة." },
+};
+
+export const translations: Record<Locale, TranslationCopy> = { es: spanish, ar: arabic };
+
+export function getTranslationCopy(locale: Locale): TranslationCopy {
+  return translations[locale];
+}
