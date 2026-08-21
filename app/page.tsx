@@ -1,12 +1,12 @@
 "use client";
 
-import { CategoryCard } from "./components/home/CategoryCard";
 import { FeaturePanel } from "./components/home/FeaturePanel";
 import { HomeFooter } from "./components/home/HomeFooter";
 import { HomeHeader } from "./components/home/HomeHeader";
 import { ImagePlaceholder } from "./components/home/ImagePlaceholder";
 import { ProductCard } from "./components/home/ProductCard";
 import { useLanguage } from "./components/i18n/LanguageProvider";
+import { MenuSection } from "./components/menu/MenuSection";
 import { Button } from "./components/ui/Button";
 
 export default function Home() {
@@ -35,22 +35,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section-spacing" id="menu">
-        <div className="page-container">
-          <div className="section-intro">
-            <div>
-              <p className="eyebrow">{copy.categories.kicker}</p>
-              <h2>{copy.categories.title}</h2>
-            </div>
-            <p>{copy.categories.description}</p>
-          </div>
-          <div className="category-grid">
-            {copy.categories.items.map((category) => (
-              <CategoryCard key={category.label} {...category} />
-            ))}
-          </div>
-        </div>
-      </section>
+      <MenuSection />
 
       <section className="section-spacing section-tinted">
         <div className="page-container">
