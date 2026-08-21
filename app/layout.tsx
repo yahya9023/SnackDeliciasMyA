@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description: "Design foundation for Snack Delicias MyA.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       dir="ltr"

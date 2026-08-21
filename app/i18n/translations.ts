@@ -96,6 +96,50 @@ export type TranslationCopy = {
     };
     rights: string;
   };
+  admin: {
+    loginTitle: string;
+    loginDescription: string;
+    email: string;
+    password: string;
+    login: string;
+    loggingIn: string;
+    invalidCredentials: string;
+    accessDenied: string;
+    dashboard: string;
+    products: string;
+    categories: string;
+    orders: string;
+    sales: string;
+    logout: string;
+    emptyProducts: string;
+    emptyCategories: string;
+    addProduct: string;
+    editProduct: string;
+    addCategory: string;
+    editCategory: string;
+    save: string;
+    cancel: string;
+    delete: string;
+    nameEs: string;
+    nameAr: string;
+    descriptionEs: string;
+    descriptionAr: string;
+    priceCents: string;
+    priceEuros: string;
+    imageUrl: string;
+    slug: string;
+    sortOrder: string;
+    category: string;
+    available: string;
+    featured: string;
+    noPrice: string;
+    comingSoon: string;
+    requestError: string;
+    saved: string;
+    deleted: string;
+    confirmDelete: string;
+    categoryHasProducts: string;
+  };
 };
 
 const spanish: TranslationCopy = {
@@ -129,6 +173,7 @@ const spanish: TranslationCopy = {
   fastFood: { kicker: "El lado snack", title: "Antojos con actitud", description: "Tacos, tacos gratinados, tacos pizza, burgers y pizza para cuando quieres algo contundente.", action: "Explorar el lado snack", placeholder: "Aquí irá una imagen de nuestros snacks", tags: ["Tacos", "Gratinados", "Burgers", "Pizza"] },
   finalCta: { kicker: "Tu próximo antojo empieza aquí", title: "¿Qué te apetece hoy?", description: "Descubre todo lo que tenemos preparado para ti.", action: "Ver el menú" },
   footer: { description: "Especialidades marroquíes y favoritos de snack, preparados para disfrutarlos a tu manera.", explore: "Explorar", contact: "Información", placeholders: { address: "Dirección próximamente", phone: "Teléfono próximamente", hours: "Horarios próximamente", social: "Redes sociales próximamente" }, rights: "Todos los derechos reservados." },
+  admin: { loginTitle: "Acceso de administración", loginDescription: "Inicia sesión para gestionar el contenido del restaurante.", email: "Correo electrónico", password: "Contraseña", login: "Iniciar sesión", loggingIn: "Iniciando sesión…", invalidCredentials: "No se pudo iniciar sesión. Comprueba tus datos.", accessDenied: "Esta cuenta no tiene acceso de administrador activo.", dashboard: "Panel de administración", products: "Productos", categories: "Categorías", orders: "Pedidos", sales: "Ventas", logout: "Cerrar sesión", emptyProducts: "Todavía no hay productos en la base de datos.", emptyCategories: "Todavía no hay categorías en la base de datos.", addProduct: "Añadir producto", editProduct: "Editar producto", addCategory: "Añadir categoría", editCategory: "Editar categoría", save: "Guardar", cancel: "Cancelar", delete: "Eliminar", nameEs: "Nombre en español", nameAr: "Nombre en árabe", descriptionEs: "Descripción en español", descriptionAr: "Descripción en árabe", priceCents: "Precio en céntimos", priceEuros: "Precio en euros", imageUrl: "URL de imagen", slug: "Slug", sortOrder: "Orden", category: "Categoría", available: "Disponible", featured: "Destacado", noPrice: "Sin precio", comingSoon: "Esta sección estará disponible en una próxima etapa.", requestError: "No se pudo completar la operación.", saved: "Cambios guardados.", deleted: "Elemento eliminado.", confirmDelete: "¿Seguro que quieres eliminar este elemento?", categoryHasProducts: "No se puede eliminar esta categoría mientras tenga productos asociados." },
 };
 
 const arabic: TranslationCopy = {
@@ -162,6 +207,7 @@ const arabic: TranslationCopy = {
   fastFood: { kicker: "جانب السناك", title: "رغبات بشخصية", description: "تاكوس، تاكوس غراتان، تاكوس بيتزا، برغر وبيتزا عندما ترغب في وجبة مشبعة.", action: "استكشف جانب السناك", placeholder: "ستُضاف هنا صورة سناكاتنا", tags: ["تاكوس", "غراتان", "برغر", "بيتزا"] },
   finalCta: { kicker: "رغبتك القادمة تبدأ هنا", title: "ماذا تشتهي اليوم؟", description: "اكتشف كل ما حضرناه لك.", action: "عرض القائمة" },
   footer: { description: "تخصصات مغربية ومفضلات السناك، محضرة لتستمتع بها بطريقتك.", explore: "استكشف", contact: "معلومات", placeholders: { address: "العنوان قريباً", phone: "الهاتف قريباً", hours: "ساعات العمل قريباً", social: "وسائل التواصل قريباً" }, rights: "جميع الحقوق محفوظة." },
+  admin: { loginTitle: "دخول الإدارة", loginDescription: "سجّل الدخول لإدارة محتوى المطعم.", email: "البريد الإلكتروني", password: "كلمة المرور", login: "تسجيل الدخول", loggingIn: "جارٍ تسجيل الدخول…", invalidCredentials: "تعذر تسجيل الدخول. تحقق من بياناتك.", accessDenied: "هذا الحساب لا يملك صلاحية مدير نشطة.", dashboard: "لوحة الإدارة", products: "المنتجات", categories: "الفئات", orders: "الطلبات", sales: "المبيعات", logout: "تسجيل الخروج", emptyProducts: "لا توجد منتجات في قاعدة البيانات بعد.", emptyCategories: "لا توجد فئات في قاعدة البيانات بعد.", addProduct: "إضافة منتج", editProduct: "تعديل المنتج", addCategory: "إضافة فئة", editCategory: "تعديل الفئة", save: "حفظ", cancel: "إلغاء", delete: "حذف", nameEs: "الاسم بالإسبانية", nameAr: "الاسم بالعربية", descriptionEs: "الوصف بالإسبانية", descriptionAr: "الوصف بالعربية", priceCents: "السعر بالسنتيم", priceEuros: "السعر باليورو", imageUrl: "رابط الصورة", slug: "المعرّف", sortOrder: "الترتيب", category: "الفئة", available: "متاح", featured: "مميز", noPrice: "بدون سعر", comingSoon: "هذا القسم سيكون متاحاً في مرحلة قادمة.", requestError: "تعذر إتمام العملية.", saved: "تم حفظ التغييرات.", deleted: "تم الحذف.", confirmDelete: "هل أنت متأكد من حذف هذا العنصر؟", categoryHasProducts: "لا يمكن حذف هذه الفئة ما دامت تحتوي على منتجات مرتبطة بها." },
 };
 
 export const translations: Record<Locale, TranslationCopy> = { es: spanish, ar: arabic };
