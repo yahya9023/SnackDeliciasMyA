@@ -22,7 +22,7 @@ export default function ForgotPasswordPage() {
     });
 
     if (resetError) {
-      setError(copy.admin.genericAuthError);
+      setError(process.env.NODE_ENV === "development" ? resetError.message : copy.admin.genericAuthError);
     } else {
       setSubmitted(true);
     }

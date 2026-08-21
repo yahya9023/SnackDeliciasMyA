@@ -23,7 +23,7 @@ export default function AdminLoginPage() {
     const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
 
     if (signInError || !data.user) {
-      setError(copy.admin.invalidCredentials);
+      setError(process.env.NODE_ENV === "development" && signInError ? signInError.message : copy.admin.invalidCredentials);
       setLoading(false);
       return;
     }
