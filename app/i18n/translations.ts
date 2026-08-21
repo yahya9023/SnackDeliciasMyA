@@ -84,6 +84,40 @@ export type TranslationCopy = {
     description: string;
     action: string;
   };
+  cart: {
+    title: string;
+    summary: string;
+    empty: string;
+    subtotal: string;
+    checkout: string;
+    unit: string;
+    remove: string;
+    add: string;
+    reviewTitle: string;
+    reviewDescription: string;
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string;
+    notes: string;
+    submit: string;
+    processing: string;
+    successTitle: string;
+    successMessage: string;
+    orderReference: string;
+    total: string;
+    pendingNotice: string;
+    validationNameRequired: string;
+    validationPhoneRequired: string;
+    validationPhoneInvalid: string;
+    validationEmailInvalid: string;
+    validationNotesTooLong: string;
+    validationCartRequired: string;
+    validationProductInvalid: string;
+    validationProductUnavailable: string;
+    validationPriceInvalid: string;
+    validationQuantityInvalid: string;
+    genericError: string;
+  };
   footer: {
     description: string;
     explore: string;
@@ -191,6 +225,7 @@ const spanish: TranslationCopy = {
   moroccan: { kicker: "Desde Marruecos, con cariño", title: "El sabor de Marruecos", description: "Descubre nuestras especialidades marroquíes, preparadas para compartir momentos y sabores.", action: "Descubrir especialidades", placeholder: "Aquí irá una imagen de nuestras especialidades marroquíes", stamp: "Recetas con historia" },
   fastFood: { kicker: "El lado snack", title: "Antojos con actitud", description: "Tacos, tacos gratinados, tacos pizza, burgers y pizza para cuando quieres algo contundente.", action: "Explorar el lado snack", placeholder: "Aquí irá una imagen de nuestros snacks", tags: ["Tacos", "Gratinados", "Burgers", "Pizza"] },
   finalCta: { kicker: "Tu próximo antojo empieza aquí", title: "¿Qué te apetece hoy?", description: "Descubre todo lo que tenemos preparado para ti.", action: "Ver el menú" },
+  cart: { title: "Carrito", summary: "Resumen del pedido", empty: "Tu carrito está vacío.", subtotal: "Subtotal", checkout: "Ir al pago", unit: "ud.", remove: "Quitar", add: "Añadir", reviewTitle: "Revisa tu pedido", reviewDescription: "Completa tus datos y comprueba antes de enviar.", customerName: "Nombre y apellidos", customerPhone: "Teléfono", customerEmail: "Correo electrónico (opcional)", notes: "Notas (opcional)", submit: "Confirmar pedido", processing: "Enviando pedido…", successTitle: "Pedido recibido", successMessage: "Pedido recibido. El pago está pendiente de confirmación.", orderReference: "Referencia", total: "Total", pendingNotice: "El pago está pendiente de confirmación.", validationNameRequired: "El nombre es obligatorio.", validationPhoneRequired: "El teléfono es obligatorio.", validationPhoneInvalid: "Introduce un teléfono válido.", validationEmailInvalid: "Introduce un correo electrónico válido.", validationNotesTooLong: "Las notas no pueden superar 400 caracteres.", validationCartRequired: "Añade al menos un producto al carrito.", validationProductInvalid: "Uno de los productos no es válido.", validationProductUnavailable: "Uno de los productos ya no está disponible.", validationPriceInvalid: "Hay un precio no válido en tu carrito.", validationQuantityInvalid: "La cantidad de algún producto no es válida.", genericError: "No se pudo crear el pedido. Inténtalo de nuevo." },
   footer: { description: "Especialidades marroquíes y favoritos de snack, preparados para disfrutarlos a tu manera.", explore: "Explorar", contact: "Información", placeholders: { address: "Dirección próximamente", phone: "Teléfono próximamente", hours: "Horarios próximamente", social: "Redes sociales próximamente" }, rights: "Todos los derechos reservados." },
   admin: { loginTitle: "Acceso de administración", loginDescription: "Inicia sesión para gestionar el contenido del restaurante.", email: "Correo electrónico", password: "Contraseña", login: "Iniciar sesión", loggingIn: "Iniciando sesión…", invalidCredentials: "No se pudo iniciar sesión. Comprueba tus datos.", accessDenied: "Esta cuenta no tiene acceso de administrador activo.", dashboard: "Panel de administración", products: "Productos", categories: "Categorías", orders: "Pedidos", sales: "Ventas", logout: "Cerrar sesión", emptyProducts: "Todavía no hay productos en la base de datos.", emptyCategories: "Todavía no hay categorías en la base de datos.", addProduct: "Añadir producto", editProduct: "Editar producto", addCategory: "Añadir categoría", editCategory: "Editar categoría", save: "Guardar", cancel: "Cancelar", delete: "Eliminar", nameEs: "Nombre en español", nameAr: "Nombre en árabe", descriptionEs: "Descripción en español", descriptionAr: "Descripción en árabe", priceCents: "Precio en céntimos", priceEuros: "Precio en euros", imageUrl: "URL de imagen", imageUpload: "Imagen del producto", imageReplace: "Reemplazar imagen", imageRemove: "Quitar imagen", currentImage: "Imagen actual", imageTypeError: "Selecciona una imagen JPG, PNG o WEBP.", imageSizeError: "La imagen no puede superar los 5 MB.", slug: "Slug", sortOrder: "Orden", category: "Categoría", available: "Disponible", featured: "Destacado", noPrice: "Sin precio", comingSoon: "Esta sección estará disponible en una próxima etapa.", requestError: "No se pudo completar la operación.", saved: "Cambios guardados.", deleted: "Elemento eliminado.", confirmDelete: "¿Seguro que quieres eliminar este elemento?", categoryHasProducts: "No se puede eliminar esta categoría mientras tenga productos asociados.", forgotPassword: "¿Olvidaste tu contraseña?", forgotPasswordDescription: "Te enviaremos un enlace seguro para crear una nueva contraseña.", sendResetLink: "Enviar enlace de recuperación", emailSent: "Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña.", backToLogin: "Volver al inicio de sesión", newPassword: "Nueva contraseña", confirmPassword: "Confirmar contraseña", passwordMismatch: "Las contraseñas no coinciden.", resetPassword: "Restablecer contraseña", resetSuccessful: "Contraseña actualizada. Ya puedes iniciar sesión.", linkExpired: "Este enlace ha caducado.", invalidResetLink: "El enlace de recuperación no es válido o ha caducado.", genericAuthError: "No se pudo completar la operación de autenticación." },
 };
@@ -225,6 +260,7 @@ const arabic: TranslationCopy = {
   moroccan: { kicker: "من المغرب، بمحبة", title: "نكهة المغرب", description: "اكتشف تخصصاتنا المغربية المحضرة لمشاركة اللحظات والنكهات.", action: "اكتشف التخصصات", placeholder: "ستُضاف هنا صورة لتخصصاتنا المغربية", stamp: "وصفات لها حكاية" },
   fastFood: { kicker: "جانب السناك", title: "رغبات بشخصية", description: "تاكوس، تاكوس غراتان، تاكوس بيتزا، برغر وبيتزا عندما ترغب في وجبة مشبعة.", action: "استكشف جانب السناك", placeholder: "ستُضاف هنا صورة سناكاتنا", tags: ["تاكوس", "غراتان", "برغر", "بيتزا"] },
   finalCta: { kicker: "رغبتك القادمة تبدأ هنا", title: "ماذا تشتهي اليوم؟", description: "اكتشف كل ما حضرناه لك.", action: "عرض القائمة" },
+  cart: { title: "السلة", summary: "ملخص الطلب", empty: "سلة التسوق فارغة.", subtotal: "المجموع الفرعي", checkout: "الذهاب إلى الدفع", unit: "وحدة", remove: "إزالة", add: "أضف", reviewTitle: "راجع طلبك", reviewDescription: "أكمل بياناتك وتحقق من الطلب قبل الإرسال.", customerName: "الاسم الكامل", customerPhone: "الهاتف", customerEmail: "البريد الإلكتروني (اختياري)", notes: "ملاحظات (اختياري)", submit: "تأكيد الطلب", processing: "جارٍ إرسال الطلب…", successTitle: "تم استلام الطلب", successMessage: "تم استلام الطلب. يتم التحقق من الدفع pendiente.", orderReference: "المرجع", total: "الإجمالي", pendingNotice: "الدفع في انتظار التأكيد.", validationNameRequired: "الاسم مطلوب.", validationPhoneRequired: "الهاتف مطلوب.", validationPhoneInvalid: "أدخل هاتفاً صالحاً.", validationEmailInvalid: "أدخل بريدًا إلكترونيًا صحيحًا.", validationNotesTooLong: "لا يمكن أن تزيد الملاحظات عن 400 حرف.", validationCartRequired: "أضف منتجاً واحداً على الأقل إلى السلة.", validationProductInvalid: "أحد المنتجات غير صالح.", validationProductUnavailable: "أحد المنتجات لم يعد متاحاً.", validationPriceInvalid: "هناك سعر غير صالح في سلة التسوق.", validationQuantityInvalid: "كمية أحد المنتجات غير صالحة.", genericError: "تعذر إنشاء الطلب. حاول مرة أخرى." },
   footer: { description: "تخصصات مغربية ومفضلات السناك، محضرة لتستمتع بها بطريقتك.", explore: "استكشف", contact: "معلومات", placeholders: { address: "العنوان قريباً", phone: "الهاتف قريباً", hours: "ساعات العمل قريباً", social: "وسائل التواصل قريباً" }, rights: "جميع الحقوق محفوظة." },
   admin: { loginTitle: "دخول الإدارة", loginDescription: "سجّل الدخول لإدارة محتوى المطعم.", email: "البريد الإلكتروني", password: "كلمة المرور", login: "تسجيل الدخول", loggingIn: "جارٍ تسجيل الدخول…", invalidCredentials: "تعذر تسجيل الدخول. تحقق من بياناتك.", accessDenied: "هذا الحساب لا يملك صلاحية مدير نشطة.", dashboard: "لوحة الإدارة", products: "المنتجات", categories: "الفئات", orders: "الطلبات", sales: "المبيعات", logout: "تسجيل الخروج", emptyProducts: "لا توجد منتجات في قاعدة البيانات بعد.", emptyCategories: "لا توجد فئات في قاعدة البيانات بعد.", addProduct: "إضافة منتج", editProduct: "تعديل المنتج", addCategory: "إضافة فئة", editCategory: "تعديل الفئة", save: "حفظ", cancel: "إلغاء", delete: "حذف", nameEs: "الاسم بالإسبانية", nameAr: "الاسم بالعربية", descriptionEs: "الوصف بالإسبانية", descriptionAr: "الوصف بالعربية", priceCents: "السعر بالسنتيم", priceEuros: "السعر باليورو", imageUrl: "رابط الصورة", imageUpload: "صورة المنتج", imageReplace: "استبدال الصورة", imageRemove: "إزالة الصورة", currentImage: "الصورة الحالية", imageTypeError: "اختر صورة بصيغة JPG أو PNG أو WEBP.", imageSizeError: "يجب ألا يتجاوز حجم الصورة 5 ميغابايت.", slug: "المعرّف", sortOrder: "الترتيب", category: "الفئة", available: "متاح", featured: "مميز", noPrice: "بدون سعر", comingSoon: "هذا القسم سيكون متاحاً في مرحلة قادمة.", requestError: "تعذر إتمام العملية.", saved: "تم حفظ التغييرات.", deleted: "تم الحذف.", confirmDelete: "هل أنت متأكد من حذف هذا العنصر؟", categoryHasProducts: "لا يمكن حذف هذه الفئة ما دامت تحتوي على منتجات مرتبطة بها.", forgotPassword: "هل نسيت كلمة المرور؟", forgotPasswordDescription: "سنرسل لك رابطاً آمناً لإنشاء كلمة مرور جديدة.", sendResetLink: "إرسال رابط الاستعادة", emailSent: "إذا كان هناك حساب بهذا البريد، فستصلك رسالة لإعادة تعيين كلمة المرور.", backToLogin: "العودة إلى تسجيل الدخول", newPassword: "كلمة المرور الجديدة", confirmPassword: "تأكيد كلمة المرور", passwordMismatch: "كلمتا المرور غير متطابقتين.", resetPassword: "إعادة تعيين كلمة المرور", resetSuccessful: "تم تحديث كلمة المرور. يمكنك تسجيل الدخول الآن.", linkExpired: "انتهت صلاحية هذا الرابط.", invalidResetLink: "رابط الاستعادة غير صالح أو انتهت صلاحيته.", genericAuthError: "تعذر إتمام عملية المصادقة." },
 };

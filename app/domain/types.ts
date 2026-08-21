@@ -41,15 +41,20 @@ export type OrderStatus =
   | "completed"
   | "cancelled";
 
-export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
+export type PaymentStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
+
+export type OrderSource = "website" | "whatsapp";
 
 export type Order = {
   id: EntityId;
+  orderReference: string;
+  source: OrderSource;
   customerName?: string;
   customerEmail?: string;
   customerPhone?: string;
   notes?: string;
   status: OrderStatus;
+  paymentStatus: PaymentStatus;
   currency: CurrencyCode;
   subtotalCents: number;
   totalCents: number;
