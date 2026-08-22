@@ -278,10 +278,12 @@ button:focus-visible {
   .menu-category__heading h3 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1; margin-top: 0.5rem; }
   .menu-category__heading p { color: var(--muted); font-size: 0.82rem; line-height: 1.6; max-width: 22rem; }
   .menu-category__products { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .menu-product-card { background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; overflow: hidden; }
+  .menu-product-card { background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; display: flex; flex-direction: column; overflow: hidden; }
   .menu-product-card--unavailable { opacity: 0.58; }
-  .menu-product-card__image { border-radius: 0; min-height: 9rem; }
-  .menu-product-card__body { padding: 1rem; }
+  .menu-product-card__image { align-items: center; background: var(--surface-muted); display: flex; height: 10rem; justify-content: center; overflow: hidden; width: 100%; }
+  .menu-product-card__image-content { display: block; height: 100%; object-fit: cover; object-position: center; width: 100%; }
+  .menu-product-card__image-placeholder { border-radius: 0; height: 100%; min-height: 0; width: 100%; }
+  .menu-product-card__body { flex: 1; padding: 1rem; }
   .menu-product-card__meta { align-items: center; color: var(--primary); display: flex; font-size: 0.68rem; font-weight: 700; justify-content: space-between; min-height: 1rem; }
   .menu-product-card__meta span:empty { display: block; }
   .menu-product-card h3 { font-size: 1rem; margin-top: 0.85rem; }
@@ -469,6 +471,7 @@ button:focus-visible {
   .product-grid { gap: 1.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .menu-category__heading { grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.65fr); }
   .menu-category__products { gap: 1.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .menu-product-card__image { height: 12rem; }
   .section-intro { grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.65fr); }
   .section-intro--favorites { grid-template-columns: 1fr 0.65fr; }
   .feature-panel { padding: 2rem; }
