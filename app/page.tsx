@@ -95,7 +95,7 @@ export default function Home() {
           <div className="product-grid">
             {copy.favorites.items.map((product) => (
               <HomeScrollReveal className="home-card-reveal" delay={copy.favorites.items.indexOf(product) * 70} key={product.label}>
-                <ProductCard {...product} imageUrl={favoriteImages[menuProducts.find((menuProduct) => menuProduct.name.es === product.title)?.id ?? ""]} placeholder={copy.favorites.placeholder} action={copy.favorites.add} />
+                <ProductCard {...product} imageUrl={favoriteImages[menuProducts.find((menuProduct) => menuProduct.name.es === product.title || menuProduct.name.ar === product.title)?.id ?? ""]} placeholder={copy.favorites.placeholder} action={copy.favorites.add} />
               </HomeScrollReveal>
             ))}
           </div>
