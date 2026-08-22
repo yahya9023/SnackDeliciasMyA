@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { clearWhatsAppAnalytics, deleteCategory, deleteProduct, saveCategory, saveProduct, signOutAdmin } from "../../admin/actions";
 
@@ -12,11 +12,26 @@ type AdminRow = Record<string, string | number | boolean | null>;
 type AdminDashboardProps = { admin: AdminRow; products: AdminRow[]; categories: AdminRow[]; orders: AdminRow[]; orderItems: AdminRow[]; payments: AdminRow[]; whatsappAnalytics: WhatsAppAnalyticsRow[]; whatsappRecent: WhatsAppRecentRow[]; error: string };
 type WhatsAppAnalyticsRow = { productId: string; productName: string; clickCount: number; lastClickedAt: string };
 type WhatsAppRecentRow = { productId: string; productName: string; clickedAt: string };
+type AdminSection = "products" | "categories" | "orders" | "sales" | "whatsapp";
+
+const sectionQueryValues: Record<AdminSection, string> = {
+  products: "productos",
+  categories: "categorias",
+  orders: "pedidos",
+  sales: "ventas",
+  whatsapp: "whatsapp",
+};
+
+function sectionFromQuery(value: string | null): AdminSection {
+  const section = (Object.entries(sectionQueryValues) as [AdminSection, string][]).find(([, queryValue]) => queryValue === value)?.[0];
+  return section ?? "products";
+}
 
 export function AdminDashboard({ admin, products, categories, orders, orderItems, payments, whatsappAnalytics, whatsappRecent, error }: AdminDashboardProps) {
   const { copy } = useLanguage();
   const router = useRouter();
-  const [section, setSection] = useState<"products" | "categories" | "orders" | "sales" | "whatsapp">("products");
+  const searchParams = useSearchParams();
+  const section = sectionFromQuery(searchParams.get("section"));
   const [productId, setProductId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -56,12 +71,16 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
       .finally(() => setIsClearingAnalytics(false));
   }
 
+  function navigateToSection(nextSection: AdminSection) {
+    router.push(`/admin?section=${sectionQueryValues[nextSection]}`);
+  }
+
   return (
     <main className="admin-shell">
       <aside className="admin-sidebar">
         <Link className="brand-mark" href="/"><span className="brand-mark__dot" aria-hidden="true" /><span>Snack <b>Delicias</b> MyA</span></Link>
         <nav aria-label={copy.admin.dashboard}>
-          {([["products", copy.admin.products], ["categories", copy.admin.categories], ["orders", copy.admin.orders], ["sales", copy.admin.sales], ["whatsapp", "WhatsApp"]] as const).map(([id, label]) => <button className={section === id ? "admin-nav-button admin-nav-button--active" : "admin-nav-button"} key={id} onClick={() => setSection(id)} type="button">{label}</button>)}
+          {([["products", copy.admin.products], ["categories", copy.admin.categories], ["orders", copy.admin.orders], ["sales", copy.admin.sales], ["whatsapp", "WhatsApp"]] as const).map(([id, label]) => <button className={section === id ? "admin-nav-button admin-nav-button--active" : "admin-nav-button"} key={id} onClick={() => navigateToSection(id)} type="button">{label}</button>)}
         </nav>
         <form action={signOutAdmin}><button className="admin-logout" type="submit">{copy.admin.logout}</button></form>
       </aside>
