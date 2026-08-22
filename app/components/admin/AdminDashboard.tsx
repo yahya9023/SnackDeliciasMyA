@@ -8,16 +8,16 @@ import type { RealtimePostgresInsertPayload } from "@supabase/supabase-js";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { ImagePlaceholder } from "../home/ImagePlaceholder";
 import { createSupabaseBrowserClient } from "../../lib/supabase/client";
-import { clearWhatsAppAnalytics, deleteAllOrders, deleteAllSales, deleteCategory, deleteHomepageImage, deleteProduct, deleteSauce, saveCategory, saveHomepageImage, saveProduct, saveSauce, signOutAdmin, updateOrderStatus } from "../../admin/actions";
+import { clearWhatsAppAnalytics, deleteAllOrders, deleteAllSales, deleteCategory, deleteHomepageImage, deleteProduct, deleteSauce, saveBusinessSettings, saveCategory, saveHomepageImage, saveProduct, saveSauce, signOutAdmin, updateOrderStatus } from "../../admin/actions";
 
 type AdminRow = Record<string, string | number | boolean | null>;
 
-type AdminDashboardProps = { admin: AdminRow; products: AdminRow[]; categories: AdminRow[]; orders: AdminRow[]; orderItems: AdminRow[]; payments: AdminRow[]; whatsappAnalytics: WhatsAppAnalyticsRow[]; whatsappRecent: WhatsAppRecentRow[]; homepageImages: AdminRow[]; sauces: AdminRow[]; productSizes: AdminRow[]; productSauces: AdminRow[]; error: string };
+type AdminDashboardProps = { admin: AdminRow; products: AdminRow[]; categories: AdminRow[]; orders: AdminRow[]; orderItems: AdminRow[]; payments: AdminRow[]; whatsappAnalytics: WhatsAppAnalyticsRow[]; whatsappRecent: WhatsAppRecentRow[]; homepageImages: AdminRow[]; sauces: AdminRow[]; productSizes: AdminRow[]; productSauces: AdminRow[]; businessSettings: Record<string, unknown>; error: string };
 type WhatsAppAnalyticsRow = { productId: string; productName: string; clickCount: number; lastClickedAt: string };
 type WhatsAppRecentRow = { productId: string; productName: string; clickedAt: string };
 type AdminOrderRealtime = { id?: string; order_reference?: string; customer_name?: string; total_cents?: number; payment_status?: string; source?: string };
 type AdminOrderNotification = { id: string; orderReference: string; customerName: string; totalCents: number; paymentStatus: "paid" | "pending"; createdAt: number };
-type AdminSection = "products" | "categories" | "sauces" | "orders" | "sales" | "whatsapp" | "homepage-images";
+type AdminSection = "products" | "categories" | "sauces" | "orders" | "sales" | "whatsapp" | "homepage-images" | "information";
 
 const sectionQueryValues: Record<AdminSection, string> = {
   products: "productos",
@@ -27,6 +27,7 @@ const sectionQueryValues: Record<AdminSection, string> = {
   sales: "ventas",
   whatsapp: "whatsapp",
   "homepage-images": "homepage-images",
+  information: "informacion",
 };
 
 function sectionFromQuery(value: string | null): AdminSection {
@@ -34,7 +35,7 @@ function sectionFromQuery(value: string | null): AdminSection {
   return section ?? "products";
 }
 
-export function AdminDashboard({ admin, products, categories, orders, orderItems, payments, whatsappAnalytics, whatsappRecent, homepageImages, sauces, productSizes, productSauces, error }: AdminDashboardProps) {
+export function AdminDashboard({ admin, products, categories, orders, orderItems, payments, whatsappAnalytics, whatsappRecent, homepageImages, sauces, productSizes, productSauces, businessSettings, error }: AdminDashboardProps) {
   const { copy } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -277,7 +278,7 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
       <aside className="admin-sidebar">
         <Link className="brand-mark" href="/"><span className="brand-mark__dot" aria-hidden="true" /><span>Snack <b>Delicias</b> MyA</span></Link>
         <nav aria-label={copy.admin.dashboard}>
-          {([["products", copy.admin.products], ["categories", copy.admin.categories], ["sauces", "Salsas"], ["orders", copy.admin.orders], ["sales", copy.admin.sales], ["whatsapp", "WhatsApp"], ["homepage-images", "Fotos del inicio"]] as const).map(([id, label]) => <button className={section === id ? "admin-nav-button admin-nav-button--active" : "admin-nav-button"} key={id} onClick={() => navigateToSection(id)} type="button">{label}</button>)}
+          {([["products", copy.admin.products], ["categories", copy.admin.categories], ["sauces", "Salsas"], ["orders", copy.admin.orders], ["sales", copy.admin.sales], ["whatsapp", "WhatsApp"], ["homepage-images", "Fotos del inicio"], ["information", "Información"]] as const).map(([id, label]) => <button className={section === id ? "admin-nav-button admin-nav-button--active" : "admin-nav-button"} key={id} onClick={() => navigateToSection(id)} type="button">{label}</button>)}
         </nav>
         <form action={signOutAdmin}><button className="admin-logout" type="submit">{copy.admin.logout}</button></form>
       </aside>
@@ -303,6 +304,7 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
         {section === "sales" ? <SalesSection payments={payments} orders={orders} onRequestBulkDelete={() => setBulkDeleteTarget("sales")} copy={copy.admin} /> : null}
         {section === "whatsapp" ? <WhatsAppSection analytics={whatsappAnalytics} recent={whatsappRecent} onClear={() => setIsClearDialogOpen(true)} /> : null}
         {section === "homepage-images" ? <HomepageImagesSection images={homepageImages} pending={isPending} onSave={runAction} /> : null}
+          {section === "information" ? <InformationSection settings={businessSettings} pending={isPending} onSave={runAction} copy={copy.admin} /> : null}
         {orderAction ? <div className="admin-modal-backdrop" onClick={() => { if (!isPending) setOrderAction(null); }} role="presentation"><section aria-labelledby="order-action-title" aria-modal="true" className="admin-modal" onClick={(event) => event.stopPropagation()} role="dialog"><h2 id="order-action-title">{orderAction.status === "confirmed" ? "¿Confirmar este pedido?" : "¿Cancelar este pedido?"}</h2><p>Pedido: <strong>{orderAction.reference}</strong></p><p>Esta acción marcará el pedido como {orderAction.status === "confirmed" ? "confirmado" : "cancelado"}.</p><div className="admin-modal-actions"><button className="button-secondary" disabled={isPending} onClick={() => setOrderAction(null)} type="button">{orderAction.status === "confirmed" ? "Cancelar" : "Volver"}</button><button className={orderAction.status === "confirmed" ? "button-primary" : "button-danger"} disabled={isPending} onClick={confirmOrderAction} type="button">{isPending ? "Guardando..." : orderAction.status === "confirmed" ? "Confirmar pedido" : "Cancelar pedido"}</button></div></section></div> : null}
         {bulkDeleteTarget ? <div className="admin-modal-backdrop" onClick={() => { if (!isPending) setBulkDeleteTarget(null); }} role="presentation"><section aria-labelledby="bulk-delete-title" aria-modal="true" className="admin-modal" onClick={(event) => event.stopPropagation()} role="dialog"><h2 id="bulk-delete-title">{bulkDeleteTarget === "orders" ? "¿Eliminar todos los pedidos?" : "¿Eliminar todas las ventas?"}</h2><p>{bulkDeleteTarget === "orders" ? "Esta acción eliminará permanentemente todos los pedidos y no se puede deshacer." : "Esta acción eliminará permanentemente todas las ventas y no se puede deshacer."}</p><div className="admin-modal-actions"><button className="button-secondary" disabled={isPending} onClick={() => setBulkDeleteTarget(null)} type="button">Cancelar</button><button className="button-danger" disabled={isPending} onClick={confirmBulkDeleteTarget} type="button">{isPending ? "Eliminando..." : bulkDeleteTarget === "orders" ? "Eliminar todo" : "Eliminar todo"}</button></div></section></div> : null}
         {isClearDialogOpen ? <div className="admin-modal-backdrop" role="presentation"><section aria-labelledby="clear-whatsapp-title" aria-modal="true" className="admin-modal" role="dialog"><h2 id="clear-whatsapp-title">¿Eliminar historial de WhatsApp?</h2><p>Esta acción eliminará permanentemente todos los clicks registrados de WhatsApp. Los productos, pedidos y pagos no se verán afectados.</p><div className="admin-modal-actions"><button className="button-secondary" disabled={isClearingAnalytics} onClick={() => setIsClearDialogOpen(false)} type="button">Cancelar</button><button className="button-danger" disabled={isClearingAnalytics} onClick={clearAnalytics} type="button">{isClearingAnalytics ? "Eliminando..." : "Eliminar historial"}</button></div></section></div> : null}
@@ -388,6 +390,23 @@ function WhatsAppSection({ analytics, recent, onClear }: { analytics: WhatsAppAn
 function HomepageImagesSection({ images, pending, onSave }: { images: AdminRow[]; pending: boolean; onSave: ActionRunner }) {
   const imagesBySlot = new Map(images.map((image) => [Number(image.slot), image]));
   return <div className="admin-manager"><div className="admin-section-heading"><div><h2>Fotos del inicio</h2><p>Gestiona las tres imágenes principales de la página.</p></div></div><div className="homepage-image-list">{[1, 2, 3].map((slot) => <HomepageImageSlot key={slot} image={imagesBySlot.get(slot)} slot={slot} pending={pending} onSave={onSave} />)}</div></div>;
+}
+
+const informationDays = [
+  ["monday", "Lunes"],
+  ["tuesday", "Martes"],
+  ["wednesday", "Miércoles"],
+  ["thursday", "Jueves"],
+  ["friday", "Viernes"],
+  ["saturday", "Sábado"],
+  ["sunday", "Domingo"],
+] as const;
+
+function InformationSection({ settings, pending, onSave }: { settings: Record<string, unknown>; pending: boolean; onSave: ActionRunner; copy: ManagerCopy }) {
+  const hours = Array.isArray(settings.opening_hours) ? settings.opening_hours as Array<Record<string, unknown>> : [];
+  const hoursByDay = new Map(hours.map((entry) => [String(entry.day), entry]));
+  const mapQuery = settings.latitude && settings.longitude ? `${settings.latitude},${settings.longitude}` : String(settings.address ?? "");
+  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>Información</h2><p>Gestiona los datos públicos del negocio.</p></div></div><form className="admin-editor admin-form business-settings-form" onSubmit={(event) => { event.preventDefault(); onSave(saveBusinessSettings, new FormData(event.currentTarget)); }}><label>Dirección<input defaultValue={String(settings.address ?? "")} name="address" /></label><div className="business-settings-coordinates"><label>Latitud<input defaultValue={String(settings.latitude ?? "")} max="90" min="-90" name="latitude" step="any" type="number" /></label><label>Longitud<input defaultValue={String(settings.longitude ?? "")} max="180" min="-180" name="longitude" step="any" type="number" /></label></div>{mapQuery ? <a className="text-link" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`} rel="noreferrer" target="_blank">Abrir en Google Maps ↗</a> : null}<label>Teléfono<input defaultValue={String(settings.phone ?? "")} name="phone" type="tel" /></label><fieldset className="admin-option-field business-hours-field"><legend>Horarios</legend>{informationDays.map(([day, label]) => { const entry = hoursByDay.get(day) ?? {}; return <div className="business-hours-row" key={day}><label className="admin-checkbox"><input defaultChecked={entry.enabled === true} name={`hours_${day}_enabled`} type="checkbox" />{label}</label><input aria-label={`${label} apertura`} defaultValue={String(entry.open ?? "")} name={`hours_${day}_open`} type="time" /><span>-</span><input aria-label={`${label} cierre`} defaultValue={String(entry.close ?? "")} name={`hours_${day}_close`} type="time" /><input aria-label={`${label} segunda apertura`} defaultValue={String(entry.splitOpen ?? "")} name={`hours_${day}_split_open`} type="time" /><span>-</span><input aria-label={`${label} segunda cierre`} defaultValue={String(entry.splitClose ?? "")} name={`hours_${day}_split_close`} type="time" /></div>; })}</fieldset><label>Instagram<input defaultValue={String(settings.social_instagram ?? "")} name="social_instagram" placeholder="https://instagram.com/..." type="url" /></label><label>Facebook<input defaultValue={String(settings.social_facebook ?? "")} name="social_facebook" placeholder="https://facebook.com/..." type="url" /></label><label>TikTok<input defaultValue={String(settings.social_tiktok ?? "")} name="social_tiktok" placeholder="https://tiktok.com/@..." type="url" /></label><label>WhatsApp<input defaultValue={String(settings.social_whatsapp ?? "")} name="social_whatsapp" placeholder="Número o enlace" /></label><div className="admin-editor-actions"><button className="button-primary" disabled={pending} type="submit">{pending ? "Guardando..." : "Guardar cambios"}</button></div></form></div>;
 }
 
 function HomepageImageSlot({ image, slot, pending, onSave }: { image?: AdminRow; slot: number; pending: boolean; onSave: ActionRunner }) {

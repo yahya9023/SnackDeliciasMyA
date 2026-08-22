@@ -419,6 +419,13 @@ button:focus-visible {
   .footer-label { color: var(--secondary); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
   .footer-links, .footer-details { display: flex; flex-direction: column; gap: 0.7rem; margin-top: 1rem; }
   .footer-links a, .footer-details span { color: rgb(255 253 249 / 68%); font-size: 0.82rem; }
+  .footer-details a { color: rgb(255 253 249 / 68%); font-size: 0.82rem; line-height: 1.5; }
+  .footer-details a:hover { color: #fffdf9; }
+  .footer-address { display: grid; gap: 0.35rem; }
+  .footer-address > span:last-child { display: flex; flex-wrap: wrap; gap: 0.75rem; padding-left: 1.35rem; }
+  .footer-hours, .footer-socials { display: grid; gap: 0.45rem; }
+  .footer-hours > span:first-child, .footer-socials > span:first-child { color: rgb(255 253 249 / 88%); font-weight: 700; }
+  .footer-socials a { padding-left: 1rem; }
   .footer-links a:hover { color: #fffdf9; }
   .site-footer__bottom { align-items: center; border-top: 1px solid rgb(255 253 249 / 15%); color: rgb(255 253 249 / 48%); display: flex; font-size: 0.7rem; gap: 1rem; justify-content: space-between; margin-top: 3rem; padding-top: 1.25rem; }
   .site-footer .button-secondary { border-color: rgb(255 253 249 / 25%); color: #fffdf9; min-height: 2.4rem; padding-inline: 0.75rem; }
@@ -585,6 +592,10 @@ button:focus-visible {
   .admin-form > label:has(input[name="available"]):focus-within,
   .admin-form > label:has(input[name="featured"]):focus-within { outline: 3px solid rgb(215 168 63 / 35%); outline-offset: 2px; }
   .admin-editor-actions { display: flex; gap: 0.65rem; }
+  .business-settings-coordinates { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .business-hours-field { display: grid; gap: 0.55rem; }
+  .business-hours-row { align-items: center; display: grid; gap: 0.45rem; grid-template-columns: minmax(7rem, 1fr) 6rem auto 6rem 6rem auto 6rem; }
+  .business-hours-row .admin-checkbox { min-height: 2.25rem; }
   .homepage-image-list { display: grid; gap: 1rem; margin-top: 1.25rem; }
   .homepage-image-slot { align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 0.8rem; display: flex; gap: 1rem; padding: 1rem; }
   .homepage-image-slot__preview { flex: 0 0 12rem; height: 8rem; overflow: hidden; }
@@ -725,6 +736,8 @@ button:focus-visible {
   .brand-mark > span:last-child { overflow: hidden; text-overflow: ellipsis; }
   .header-actions { flex: 0 0 auto; gap: 0.35rem; }
   .order-notification-center { right: 0.75rem; top: 5.5rem; }
+  .business-hours-row { grid-template-columns: minmax(7rem, 1fr) 5.5rem auto 5.5rem; }
+  .business-hours-row input:nth-of-type(3), .business-hours-row input:nth-of-type(4), .business-hours-row span:nth-of-type(2), .business-hours-row span:nth-of-type(3) { display: none; }
 }
 
 @media (max-width: 639px) {

@@ -49,6 +49,26 @@ function integerValue(formData: FormData, key: string) {
   return value;
 }
 
+function optionalCoordinate(formData: FormData, key: string, minimum: number, maximum: number) {
+  const raw = optionalText(formData, key);
+  if (raw === null) return null;
+  const value = Number(raw.replace(",", "."));
+  if (!Number.isFinite(value) || value < minimum || value > maximum) invalidInput(`Invalid ${key}`);
+  return value;
+}
+
+function optionalUrl(formData: FormData, key: string) {
+  const value = optionalText(formData, key);
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") invalidInput(`Invalid ${key}`);
+  } catch {
+    invalidInput(`Invalid ${key}`);
+  }
+  return value;
+}
+
 function eurosToCents(formData: FormData) {
   const raw = optionalText(formData, "price_euros");
   if (raw === null) return null;
@@ -202,6 +222,39 @@ export async function saveHomepageImage(formData: FormData) {
     throw new Error("Could not save homepage image");
   }
   await removeHomepageImage(supabase, current?.storage_path ?? null);
+  revalidatePath("/admin");
+  revalidatePath("/");
+}
+
+export async function saveBusinessSettings(formData: FormData) {
+  const supabase = await requireAdminClient();
+  const phone = optionalText(formData, "phone") ?? "";
+  if (phone && !/^[+\d][\d\s().-]{5,24}$/.test(phone)) invalidInput("Invalid phone");
+  const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+  const openingHours = days.map((day) => ({
+    day,
+    enabled: formData.get(`hours_${day}_enabled`) === "on",
+    open: String(formData.get(`hours_${day}_open`) ?? ""),
+    close: String(formData.get(`hours_${day}_close`) ?? ""),
+    splitOpen: String(formData.get(`hours_${day}_split_open`) ?? ""),
+    splitClose: String(formData.get(`hours_${day}_split_close`) ?? ""),
+  }));
+  const { error } = await supabase.from("business_settings").upsert({
+    id: 1,
+    address: optionalText(formData, "address") ?? "",
+    latitude: optionalCoordinate(formData, "latitude", -90, 90),
+    longitude: optionalCoordinate(formData, "longitude", -180, 180),
+    phone,
+    opening_hours: openingHours,
+    social_instagram: optionalUrl(formData, "social_instagram"),
+    social_facebook: optionalUrl(formData, "social_facebook"),
+    social_tiktok: optionalUrl(formData, "social_tiktok"),
+    social_whatsapp: optionalText(formData, "social_whatsapp") ?? "",
+  }, { onConflict: "id" });
+  if (error) {
+    console.error("Business settings mutation failed", error);
+    throw new Error("Could not save business settings");
+  }
   revalidatePath("/admin");
   revalidatePath("/");
 }
