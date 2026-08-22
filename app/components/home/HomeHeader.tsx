@@ -80,7 +80,7 @@ export function HomeHeader() {
           </nav>
           <div className="header-actions">
             <LanguageSwitcher />
-            <button aria-label={`${copy.cart.title}${itemCount > 0 ? `: ${itemCount}` : ""}`} className="header-cart-button" onClick={() => setCartOpen(true)} type="button">
+            <button aria-expanded={cartOpen} aria-label={`${copy.cart.title}${itemCount > 0 ? `: ${itemCount}` : ""}`} className="header-cart-button" onClick={() => setCartOpen((open) => !open)} type="button">
               {copy.cart.title}
               {itemCount > 0 ? <span>{itemCount}</span> : null}
             </button>
