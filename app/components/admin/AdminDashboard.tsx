@@ -9,12 +9,14 @@ import { deleteCategory, deleteProduct, saveCategory, saveProduct, signOutAdmin 
 
 type AdminRow = Record<string, string | number | boolean | null>;
 
-type AdminDashboardProps = { admin: AdminRow; products: AdminRow[]; categories: AdminRow[]; error: string };
+type AdminDashboardProps = { admin: AdminRow; products: AdminRow[]; categories: AdminRow[]; orders: AdminRow[]; orderItems: AdminRow[]; payments: AdminRow[]; whatsappAnalytics: WhatsAppAnalyticsRow[]; whatsappRecent: WhatsAppRecentRow[]; error: string };
+type WhatsAppAnalyticsRow = { productId: string; productName: string; clickCount: number; lastClickedAt: string };
+type WhatsAppRecentRow = { productId: string; productName: string; clickedAt: string };
 
-export function AdminDashboard({ admin, products, categories, error }: AdminDashboardProps) {
+export function AdminDashboard({ admin, products, categories, orders, orderItems, payments, whatsappAnalytics, whatsappRecent, error }: AdminDashboardProps) {
   const { copy } = useLanguage();
   const router = useRouter();
-  const [section, setSection] = useState<"products" | "categories" | "orders" | "sales">("products");
+  const [section, setSection] = useState<"products" | "categories" | "orders" | "sales" | "whatsapp">("products");
   const [productId, setProductId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -43,20 +45,65 @@ export function AdminDashboard({ admin, products, categories, error }: AdminDash
       <aside className="admin-sidebar">
         <Link className="brand-mark" href="/"><span className="brand-mark__dot" aria-hidden="true" /><span>Snack <b>Delicias</b> MyA</span></Link>
         <nav aria-label={copy.admin.dashboard}>
-          {([["products", copy.admin.products], ["categories", copy.admin.categories], ["orders", copy.admin.orders], ["sales", copy.admin.sales]] as const).map(([id, label]) => <button className={section === id ? "admin-nav-button admin-nav-button--active" : "admin-nav-button"} key={id} onClick={() => setSection(id)} type="button">{label}</button>)}
+          {([["products", copy.admin.products], ["categories", copy.admin.categories], ["orders", copy.admin.orders], ["sales", copy.admin.sales], ["whatsapp", "WhatsApp"]] as const).map(([id, label]) => <button className={section === id ? "admin-nav-button admin-nav-button--active" : "admin-nav-button"} key={id} onClick={() => setSection(id)} type="button">{label}</button>)}
         </nav>
         <form action={signOutAdmin}><button className="admin-logout" type="submit">{copy.admin.logout}</button></form>
       </aside>
       <section className="admin-content">
-        <header className="admin-header"><div><p className="eyebrow">{copy.admin.dashboard}</p><h1>{section === "products" ? copy.admin.products : section === "categories" ? copy.admin.categories : section === "orders" ? copy.admin.orders : copy.admin.sales}</h1></div><div className="admin-user"><strong>{String(admin.display_name || admin.email)}</strong><span>{String(admin.role)}</span></div></header>
+        <header className="admin-header"><div><p className="eyebrow">{copy.admin.dashboard}</p><h1>{section === "products" ? copy.admin.products : section === "categories" ? copy.admin.categories : section === "orders" ? copy.admin.orders : section === "sales" ? copy.admin.sales : "WhatsApp"}</h1></div><div className="admin-user"><strong>{String(admin.display_name || admin.email)}</strong><span>{String(admin.role)}</span></div></header>
         {error || actionError ? <p className="admin-error" role="alert">{actionError || error}</p> : null}
         {successMessage ? <p className="admin-success" role="status">{successMessage}</p> : null}
         {section === "products" ? <ProductManager products={products} categories={categories} editingId={productId} setEditingId={setProductId} copy={copy.admin} pending={isPending} onSave={runAction} /> : null}
         {section === "categories" ? <CategoryManager categories={categories} editingId={categoryId} setEditingId={setCategoryId} copy={copy.admin} pending={isPending} onSave={runAction} /> : null}
-        {section === "orders" || section === "sales" ? <div className="admin-placeholder"><h2>{section === "orders" ? copy.admin.orders : copy.admin.sales}</h2><p>{copy.admin.comingSoon}</p></div> : null}
+        {section === "orders" ? <OrdersSection orders={orders} orderItems={orderItems} copy={copy.admin} /> : null}
+        {section === "sales" ? <SalesSection payments={payments} orders={orders} copy={copy.admin} /> : null}
+        {section === "whatsapp" ? <WhatsAppSection analytics={whatsappAnalytics} recent={whatsappRecent} /> : null}
       </section>
     </main>
   );
+}
+
+function formatAdminDate(value: unknown) {
+  if (typeof value !== "string") return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function formatAdminAmount(value: unknown) {
+  const cents = Number(value);
+  return Number.isFinite(cents) ? `${(cents / 100).toFixed(2)} €` : "";
+}
+
+function statusLabel(value: unknown) {
+  if (value === "paid") return "Pagado";
+  if (value === "failed") return "Fallido";
+  if (value === "cancelled") return "Cancelado";
+  if (value === "pending") return "Pendiente";
+  return String(value ?? "");
+}
+
+function statusTone(value: unknown) {
+  if (value === "paid") return "success";
+  if (value === "failed" || value === "cancelled") return "error";
+  return "warning";
+}
+
+function OrdersSection({ orders, orderItems, copy }: { orders: AdminRow[]; orderItems: AdminRow[]; copy: ManagerCopy }) {
+  if (!orders.length) return <div className="admin-placeholder"><h2>{copy.orders}</h2><p>{copy.emptyOrders ?? "No hay pedidos registrados."}</p></div>;
+  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>{copy.orders}</h2><p>{orders.length} pedidos</p></div></div><div className="admin-data-list">{orders.map((order) => <article className="admin-data-row" key={String(order.id)}><div><strong>{String(order.order_reference)}</strong><span>{String(order.customer_name)} · {String(order.customer_phone)}</span><span>{formatAdminDate(order.created_at)}</span><div className="admin-statuses"><span className="admin-status"><span>Pedido:</span><strong className={`admin-status__badge admin-status__badge--${statusTone(order.status)}`}>{statusLabel(order.status)}</strong></span><span className="admin-status"><span>Pago:</span><strong className={`admin-status__badge admin-status__badge--${statusTone(order.payment_status)}`}>{statusLabel(order.payment_status)}</strong></span></div>{order.customer_email ? <span>{String(order.customer_email)}</span> : null}{order.notes ? <span>{String(order.notes)}</span> : null}<div className="admin-data-row__items">{orderItems.filter((item) => item.order_id === order.id).map((item) => <span key={String(item.id)}>{String(item.quantity)} × {String(item.product_name_es)} · {formatAdminAmount(item.subtotal_cents)}</span>)}</div></div><strong>{formatAdminAmount(order.total_cents)}</strong></article>)}</div></div>;
+}
+
+function SalesSection({ payments, orders, copy }: { payments: AdminRow[]; orders: AdminRow[]; copy: ManagerCopy }) {
+  if (!payments.length) return <div className="admin-placeholder"><h2>{copy.sales}</h2><p>{copy.emptySales ?? "No hay ventas registradas."}</p></div>;
+  const orderById = new Map(orders.map((order) => [String(order.id), order]));
+  const paidCents = payments.filter((payment) => payment.status === "paid").reduce((total, payment) => total + Number(payment.amount_cents || 0), 0);
+  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>{copy.sales}</h2><p>{payments.length} pagos · {formatAdminAmount(paidCents)} cobrados</p></div></div><div className="admin-data-list">{payments.map((payment) => { const order = orderById.get(String(payment.order_id)); return <article className="admin-data-row" key={String(payment.id)}><div><strong>{String(order?.order_reference ?? payment.order_id)}</strong><span>{order ? String(order.customer_name) : ""}</span><span>{formatAdminDate(payment.created_at)} · {String(payment.provider)}</span><span className="admin-status"><span>Pago:</span><strong className={`admin-status__badge admin-status__badge--${statusTone(payment.status)}`}>{statusLabel(payment.status)}</strong></span></div><strong>{formatAdminAmount(payment.amount_cents)}</strong></article>; })}</div></div>;
+}
+
+function WhatsAppSection({ analytics, recent }: { analytics: WhatsAppAnalyticsRow[]; recent: WhatsAppRecentRow[] }) {
+  const totalClicks = analytics.reduce((total, product) => total + product.clickCount, 0);
+  const mostClicked = analytics[0];
+  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>WhatsApp</h2><p>{totalClicks} clicks · {analytics.length} productos{mostClicked ? ` · Más solicitado: ${mostClicked.productName}` : ""}</p></div></div>{analytics.length ? <div className="admin-data-list">{analytics.map((product) => <article className="admin-data-row" key={product.productId}><div><strong>{product.productName}</strong><span>{product.clickCount} {product.clickCount === 1 ? "click" : "clicks"}</span><span>Último click: {formatAdminDate(product.lastClickedAt)}</span></div></article>)}</div> : <div className="admin-placeholder"><p>No hay clicks de WhatsApp registrados.</p></div>}{recent.length ? <div className="admin-data-list admin-data-list--recent"><h3>Clicks recientes</h3>{recent.map((click, index) => <article className="admin-data-row" key={`${click.productId}-${click.clickedAt}-${index}`}><div><strong>{click.productName}</strong><span>{formatAdminDate(click.clickedAt)}</span></div></article>)}</div> : null}</div>;
 }
 
 type ManagerCopy = Record<string, string>;

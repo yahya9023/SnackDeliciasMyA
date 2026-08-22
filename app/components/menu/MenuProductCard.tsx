@@ -7,6 +7,7 @@ import type { Locale } from "../../i18n/translations";
 import type { MenuProduct } from "../../data/menu-data";
 import { useCart } from "../cart/CartContext";
 import { trackProductWhatsAppClick } from "../../actions";
+import { buildWhatsAppLink } from "../../lib/whatsapp";
 
 type MenuProductCardProps = {
   product: MenuProduct;
@@ -33,17 +34,12 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
       return;
     }
 
+    const targetUrl = buildWhatsAppLink(name);
+    if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
     setIsTrackingWhatsApp(true);
-    try {
-      const result = await trackProductWhatsAppClick(product.databaseId);
-      const targetUrl = result?.url;
-
-      if (targetUrl) {
-        window.open(targetUrl, "_blank", "noopener,noreferrer");
-      }
-    } finally {
-      setIsTrackingWhatsApp(false);
-    }
+    void trackProductWhatsAppClick(product.databaseId)
+      .catch(() => undefined)
+      .finally(() => setIsTrackingWhatsApp(false));
   };
 
   return (

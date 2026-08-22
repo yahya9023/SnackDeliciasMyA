@@ -95,14 +95,14 @@ export async function trackProductWhatsAppClick(productId: string) {
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
 
-  if (!url || !serviceRoleKey || !whatsappNumber) {
+  if (!url || !publishableKey || !whatsappNumber) {
     return { ok: false, url: "" };
   }
 
-  const client = createClient(url, serviceRoleKey, {
+  const client = createClient(url, publishableKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
@@ -129,7 +129,7 @@ export async function trackProductWhatsAppClick(productId: string) {
   });
 
   if (insertError) {
-    console.error("WhatsApp click tracking failed", insertError);
+    console.error("WhatsApp click tracking failed", { code: insertError.code, message: insertError.message });
     return { ok: false, url: whatsappUrl };
   }
 
