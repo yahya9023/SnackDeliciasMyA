@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { useCart } from "./CartContext";
 
@@ -15,15 +16,29 @@ export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
 
   const formatCents = (value: number) => `${(value / 100).toFixed(2)}€`;
 
+  useEffect(() => {
+    if (!open) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose, open]);
+
   if (!open) return null;
 
   return (
-    <div aria-modal="true" className="cart-overlay" role="dialog">
-      <div className="cart-drawer">
+    <div aria-labelledby="cart-title" aria-modal="true" className="cart-overlay" onClick={onClose} role="dialog">
+      <div className="cart-drawer" onClick={(event) => event.stopPropagation()}>
         <div className="cart-header">
           <div>
             <p className="eyebrow">{copy.cart.title}</p>
-            <h3>{copy.cart.summary}</h3>
+            <h3 id="cart-title">{copy.cart.summary}</h3>
           </div>
           <button className="cart-close" onClick={onClose} type="button" aria-label={copy.navigation.close}>×</button>
         </div>
@@ -42,9 +57,9 @@ export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
                     <span>{formatCents(item.unitPriceCents)} / {copy.cart.unit}</span>
                   </div>
                   <div className="cart-item__controls">
-                    <button onClick={() => decrement(item.productId)} type="button">−</button>
+                    <button aria-label={`${copy.cart.remove} ${item.nameEs}`} onClick={() => decrement(item.productId)} type="button">−</button>
                     <span>{item.quantity}</span>
-                    <button onClick={() => increment(item.productId)} type="button">+</button>
+                    <button aria-label={`${copy.cart.add} ${item.nameEs}`} onClick={() => increment(item.productId)} type="button">+</button>
                   </div>
                   <div className="cart-item__total">
                     <span>{formatCents(item.subtotalCents)}</span>

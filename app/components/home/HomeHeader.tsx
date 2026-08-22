@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "../cart/CartContext";
 import { CartDrawer } from "../cart/CartDrawer";
@@ -15,6 +15,7 @@ export function HomeHeader() {
   const [isOpen, setIsOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [isSticky, setIsSticky] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   const links = [
     { href: "#home", label: copy.navigation.home },
     { href: "#menu", label: copy.navigation.menu },
@@ -32,6 +33,26 @@ export function HomeHeader() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) setIsOpen(false);
+    };
+
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [isOpen]);
+
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   useEffect(() => {
@@ -46,20 +67,20 @@ export function HomeHeader() {
 
   return (
     <>
-      <header className={`site-header ${isSticky ? "site-header--sticky" : ""}`}>
+      <header className={`site-header ${isSticky ? "site-header--sticky" : ""}`} ref={headerRef}>
         <div className="page-container flex min-h-20 items-center justify-between gap-4">
           <a className="brand-mark" href="#home" onClick={() => setIsOpen(false)}>
             <span className="brand-mark__dot" aria-hidden="true" />
             <span>Snack <b>Delicias</b> MyA</span>
           </a>
-          <nav className={`site-nav ${isOpen ? "site-nav--open" : ""}`} aria-label={copy.navigation.menu}>
+          <nav className={`site-nav ${isOpen ? "site-nav--open" : ""}`} aria-label={copy.navigation.menu} id="site-navigation">
             {links.map((link) => (
               <a key={link.href} href={link.href} onClick={() => setIsOpen(false)}>{link.label}</a>
             ))}
           </nav>
           <div className="header-actions">
             <LanguageSwitcher />
-            <button className="header-cart-button" onClick={() => setCartOpen(true)} type="button">
+            <button aria-label={`${copy.cart.title}${itemCount > 0 ? `: ${itemCount}` : ""}`} className="header-cart-button" onClick={() => setCartOpen(true)} type="button">
               {copy.cart.title}
               {itemCount > 0 ? <span>{itemCount}</span> : null}
             </button>
@@ -67,6 +88,7 @@ export function HomeHeader() {
             <button
               aria-expanded={isOpen}
               aria-label={isOpen ? copy.navigation.close : copy.navigation.open}
+              aria-controls="site-navigation"
               className="menu-toggle"
               onClick={() => setIsOpen((open) => !open)}
               type="button"
