@@ -6,6 +6,7 @@ import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import { useCart } from "../cart/CartContext";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { MenuCategory } from "./MenuCategory";
+import { HomeScrollReveal } from "../home/HomeScrollReveal";
 
 export function MenuSection() {
   const { locale, copy } = useLanguage();
@@ -76,7 +77,9 @@ export function MenuSection() {
         </nav>
         <div className="menu-section__categories">
           {visibleCategories.map((category) => (
-            <MenuCategory key={category.id} category={category} products={storefrontProducts.filter((product) => product.category === category.id)} locale={locale} featuredLabel={copy.menu.featured} unavailableLabel={copy.menu.unavailable} imagePlaceholder={copy.menu.imagePlaceholder} />
+            <HomeScrollReveal className="home-menu-category-reveal" key={category.id}>
+              <MenuCategory category={category} products={storefrontProducts.filter((product) => product.category === category.id)} locale={locale} featuredLabel={copy.menu.featured} unavailableLabel={copy.menu.unavailable} imagePlaceholder={copy.menu.imagePlaceholder} />
+            </HomeScrollReveal>
           ))}
         </div>
       </div>

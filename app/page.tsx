@@ -9,6 +9,7 @@ import { useLanguage } from "./components/i18n/LanguageProvider";
 import { createSupabaseBrowserClient } from "./lib/supabase/client";
 import { MenuSection } from "./components/menu/MenuSection";
 import { Button } from "./components/ui/Button";
+import { HomeScrollReveal } from "./components/home/HomeScrollReveal";
 import { useEffect, useState } from "react";
 import { menuProducts } from "./data/menu-data";
 
@@ -51,7 +52,7 @@ export default function Home() {
   }, []);
 
   return (
-    <main>
+    <main className="home-page">
       <HomeHeader />
 
       <section className="hero-section" id="home">
@@ -73,11 +74,14 @@ export default function Home() {
         </div>
       </section>
 
-      <MenuSection />
+      <HomeScrollReveal className="home-menu-reveal">
+        <MenuSection />
+      </HomeScrollReveal>
 
       <section className="section-spacing section-tinted">
         <div className="page-container">
-          <div className="section-intro section-intro--favorites">
+          <HomeScrollReveal className="home-favorites-intro">
+            <div className="section-intro section-intro--favorites">
             <div>
               <p className="eyebrow">{copy.favorites.kicker}</p>
               <h2>{copy.favorites.title}</h2>
@@ -86,10 +90,13 @@ export default function Home() {
               <p>{copy.favorites.description}</p>
               <a className="text-link" href="#menu">{copy.favorites.action}<span aria-hidden="true"> ↗</span></a>
             </div>
-          </div>
+            </div>
+          </HomeScrollReveal>
           <div className="product-grid">
             {copy.favorites.items.map((product) => (
-              <ProductCard key={product.label} {...product} imageUrl={favoriteImages[menuProducts.find((menuProduct) => menuProduct.name.es === product.title)?.id ?? ""]} placeholder={copy.favorites.placeholder} action={copy.favorites.add} />
+              <HomeScrollReveal className="home-card-reveal" delay={copy.favorites.items.indexOf(product) * 70} key={product.label}>
+                <ProductCard {...product} imageUrl={favoriteImages[menuProducts.find((menuProduct) => menuProduct.name.es === product.title)?.id ?? ""]} placeholder={copy.favorites.placeholder} action={copy.favorites.add} />
+              </HomeScrollReveal>
             ))}
           </div>
         </div>
@@ -97,19 +104,25 @@ export default function Home() {
 
       <section className="section-spacing" id="about">
         <div className="page-container feature-stack">
-          <FeaturePanel {...copy.moroccan} id="moroccan" imageUrl={homepageImages[2]} variant="moroccan" />
-          <FeaturePanel {...copy.fastFood} id="fast-food" imageUrl={homepageImages[3]} variant="fast" />
+          <HomeScrollReveal>
+            <FeaturePanel {...copy.moroccan} id="moroccan" imageUrl={homepageImages[2]} variant="moroccan" />
+          </HomeScrollReveal>
+          <HomeScrollReveal delay={80}>
+            <FeaturePanel {...copy.fastFood} id="fast-food" imageUrl={homepageImages[3]} variant="fast" />
+          </HomeScrollReveal>
         </div>
       </section>
 
-      <section className="final-cta">
-        <div className="page-container final-cta__inner">
+      <HomeScrollReveal className="home-final-reveal">
+        <section className="final-cta">
+          <div className="page-container final-cta__inner">
           <p className="eyebrow">{copy.finalCta.kicker}</p>
           <h2>{copy.finalCta.title}</h2>
           <p>{copy.finalCta.description}</p>
           <Button href="#menu">{copy.finalCta.action}</Button>
-        </div>
-      </section>
+          </div>
+        </section>
+      </HomeScrollReveal>
 
       <HomeFooter />
     </main>
