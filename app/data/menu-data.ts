@@ -17,7 +17,12 @@ export type MenuProduct = {
   imageUrl?: string;
   available?: boolean;
   featured: boolean;
+  sizes?: ProductSize[];
+  sauces?: ProductSauce[];
 };
+
+export type ProductSize = "M" | "L" | "XL";
+export type ProductSauce = { id: string; name: { es: string; ar: string } };
 
 export type MenuCategory = {
   id: MenuCategoryId;

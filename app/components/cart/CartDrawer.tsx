@@ -51,19 +51,21 @@ export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
           <>
             <div className="cart-items">
               {items.map((item) => (
-                <div className="cart-item" key={item.productId}>
+                <div className="cart-item" key={`${item.productId}-${item.size ?? ""}-${item.sauceId ?? "none"}-${item.noSauceSelected ? "no-sauce" : ""}`}>
                   <div className="cart-item__copy">
                     <strong>{locale === "es" ? item.nameEs : item.nameAr}</strong>
                     <span>{formatCents(item.unitPriceCents)} / {copy.cart.unit}</span>
+                    {item.size ? <span>Tamaño: {item.size}</span> : null}
+                    {item.noSauceSelected ? <span>Salsa: Sin salsas</span> : item.sauceNameEs ? <span>Salsa: {locale === "es" ? item.sauceNameEs : item.sauceNameAr}</span> : null}
                   </div>
                   <div className="cart-item__controls">
-                    <button aria-label={`${copy.cart.remove} ${item.nameEs}`} onClick={() => decrement(item.productId)} type="button">−</button>
+                    <button aria-label={`${copy.cart.remove} ${item.nameEs}`} onClick={() => decrement(item.productId, item.size, item.sauceId, item.noSauceSelected)} type="button">−</button>
                     <span>{item.quantity}</span>
-                    <button aria-label={`${copy.cart.add} ${item.nameEs}`} onClick={() => increment(item.productId)} type="button">+</button>
+                    <button aria-label={`${copy.cart.add} ${item.nameEs}`} onClick={() => increment(item.productId, item.size, item.sauceId, item.noSauceSelected)} type="button">+</button>
                   </div>
                   <div className="cart-item__total">
                     <span>{formatCents(item.subtotalCents)}</span>
-                    <button onClick={() => removeItem(item.productId)} type="button">{copy.cart.remove}</button>
+                    <button onClick={() => removeItem(item.productId, item.size, item.sauceId, item.noSauceSelected)} type="button">{copy.cart.remove}</button>
                   </div>
                 </div>
               ))}

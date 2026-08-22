@@ -14,15 +14,21 @@ export default async function AdminPage() {
     { data: whatsappClicks, error: whatsappClicksError },
     { data: recentWhatsappClicks, error: recentWhatsappClicksError },
     { data: homepageImages, error: homepageImagesError },
+    { data: sauces, error: saucesError },
+    { data: productSizes, error: productSizesError },
+    { data: productSauces, error: productSaucesError },
   ] = await Promise.all([
     supabase.from("products").select("id, category_id, slug, name_es, name_ar, description_es, description_ar, price_cents, image_url, available, featured, sort_order, created_at, updated_at").order("sort_order"),
     supabase.from("categories").select("id, name_es, name_ar, description_es, description_ar, slug, sort_order, created_at, updated_at").order("sort_order"),
     supabase.from("orders").select("id, order_reference, customer_name, customer_phone, customer_email, source, status, payment_status, total_cents, notes, created_at, updated_at").order("created_at", { ascending: false }),
-    supabase.from("order_items").select("id, order_id, product_name_es, product_name_ar, unit_price_cents, quantity, subtotal_cents, created_at").order("created_at"),
+    supabase.from("order_items").select("id, order_id, product_name_es, product_name_ar, unit_price_cents, quantity, subtotal_cents, size, sauce_name_es, sauce_name_ar, created_at").order("created_at"),
     supabase.from("payments").select("id, order_id, status, amount_cents, provider, created_at, updated_at").order("created_at", { ascending: false }),
     supabase.from("product_whatsapp_clicks").select("id, product_id, created_at").order("created_at", { ascending: false }),
     supabase.from("product_whatsapp_clicks").select("id, product_id, created_at").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(5),
     supabase.from("homepage_images").select("id, slot, image_url, storage_path, created_at, updated_at").order("slot"),
+    supabase.from("sauces").select("id, name_es, name_ar, available, created_at, updated_at").order("name_es"),
+    supabase.from("product_sizes").select("product_id, size"),
+    supabase.from("product_sauces").select("product_id, sauce_id"),
   ]);
 
   const productNames = new Map((products ?? []).map((product) => [String(product.id), String(product.name_es)]));
@@ -36,5 +42,5 @@ export default async function AdminPage() {
   const whatsappAnalytics = [...whatsappSummary.values()].sort((left, right) => right.clickCount - left.clickCount);
   const whatsappRecent = (recentWhatsappClicks ?? []).map((click) => ({ productId: String(click.product_id), productName: productNames.get(String(click.product_id)) ?? "Producto eliminado", clickedAt: String(click.created_at) }));
 
-  return <AdminDashboard admin={admin} products={products ?? []} categories={categories ?? []} orders={orders ?? []} orderItems={orderItems ?? []} payments={payments ?? []} whatsappAnalytics={whatsappAnalytics} whatsappRecent={whatsappRecent} homepageImages={homepageImages ?? []} error={productsError?.message ?? categoriesError?.message ?? ordersError?.message ?? orderItemsError?.message ?? paymentsError?.message ?? whatsappClicksError?.message ?? recentWhatsappClicksError?.message ?? homepageImagesError?.message ?? ""} />;
+  return <AdminDashboard admin={admin} products={products ?? []} categories={categories ?? []} orders={orders ?? []} orderItems={orderItems ?? []} payments={payments ?? []} whatsappAnalytics={whatsappAnalytics} whatsappRecent={whatsappRecent} homepageImages={homepageImages ?? []} sauces={sauces ?? []} productSizes={productSizes ?? []} productSauces={productSauces ?? []} error={productsError?.message ?? categoriesError?.message ?? ordersError?.message ?? orderItemsError?.message ?? paymentsError?.message ?? whatsappClicksError?.message ?? recentWhatsappClicksError?.message ?? homepageImagesError?.message ?? saucesError?.message ?? productSizesError?.message ?? productSaucesError?.message ?? ""} />;
 }

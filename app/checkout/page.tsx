@@ -127,7 +127,7 @@ function CheckoutPageContent() {
     setError(null);
 
     const formData = new FormData();
-    formData.set("cart", JSON.stringify(items.map((item) => ({ productId: item.productId, quantity: item.quantity }))));
+    formData.set("cart", JSON.stringify(items.map((item) => ({ productId: item.productId, quantity: item.quantity, size: item.size, sauceId: item.sauceId, noSauceSelected: item.noSauceSelected }))));
     formData.set("customer_name", normalizedName);
     formData.set("customer_phone", normalizedPhone);
     formData.set("customer_email", normalizedEmail);
@@ -159,6 +159,8 @@ function CheckoutPageContent() {
         : message === "PRODUCT_UNAVAILABLE" ? copy.cart.validationProductUnavailable
         : message === "PRICE_INVALID" ? copy.cart.validationPriceInvalid
         : message === "QUANTITY_INVALID" ? copy.cart.validationQuantityInvalid
+        : message === "SIZE_INVALID" ? "El tamaño seleccionado no está disponible."
+        : message === "SAUCE_INVALID" ? "La salsa seleccionada no está disponible."
         : message === "PAYMENT_SETUP_FAILED" ? copy.cart.genericError
         : copy.cart.genericError;
       setError(translated);
@@ -245,15 +247,17 @@ function CheckoutPageContent() {
             <p className="eyebrow">{copy.cart.summary}</p>
             <div className="checkout-order-items">
               {empty ? <p>{copy.cart.empty}</p> : items.map((item) => (
-                <div className="checkout-order-item" key={item.productId}>
+                <div className="checkout-order-item" key={`${item.productId}-${item.size ?? ""}-${item.sauceId ?? "none"}-${item.noSauceSelected ? "no-sauce" : ""}`}>
                   <div className="checkout-order-item__meta">
                     <strong>{locale === "es" ? item.nameEs : item.nameAr}</strong>
                     <span>{item.quantity} × {formatCents(item.unitPriceCents)}</span>
+                    {item.size ? <span>Tamaño: {item.size}</span> : null}
+                    {item.noSauceSelected ? <span>Salsa: Sin salsas</span> : item.sauceNameEs ? <span>Salsa: {locale === "es" ? item.sauceNameEs : item.sauceNameAr}</span> : null}
                   </div>
                   <div className="checkout-order-item__meta" style={{ alignItems: "flex-end" }}>
-                    <button className="cart-item__controls" onClick={() => changeQuantity(item.productId, item.quantity - 1)} type="button" aria-label="Decrease quantity">−</button>
-                    <button className="cart-item__controls" onClick={() => changeQuantity(item.productId, item.quantity + 1)} type="button" aria-label="Increase quantity">+</button>
-                    <button className="cart-item__total" onClick={() => removeItem(item.productId)} type="button">{copy.cart.remove}</button>
+                    <button className="cart-item__controls" onClick={() => changeQuantity(item.productId, item.quantity - 1, item.size, item.sauceId, item.noSauceSelected)} type="button" aria-label="Decrease quantity">−</button>
+                    <button className="cart-item__controls" onClick={() => changeQuantity(item.productId, item.quantity + 1, item.size, item.sauceId, item.noSauceSelected)} type="button" aria-label="Increase quantity">+</button>
+                    <button className="cart-item__total" onClick={() => removeItem(item.productId, item.size, item.sauceId, item.noSauceSelected)} type="button">{copy.cart.remove}</button>
                     <strong>{formatCents(item.subtotalCents)}</strong>
                   </div>
                 </div>

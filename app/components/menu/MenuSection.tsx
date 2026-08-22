@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { menuCategories, menuProducts, type MenuCategoryId, type MenuProduct } from "../../data/menu-data";
+import { menuCategories, menuProducts, type MenuCategoryId, type MenuProduct, type ProductSize } from "../../data/menu-data";
 import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import { useCart } from "../cart/CartContext";
 import { useLanguage } from "../i18n/LanguageProvider";
@@ -18,9 +18,12 @@ export function MenuSection() {
     let active = true;
     const loadProducts = async () => {
       const client = createSupabaseBrowserClient();
-      const [{ data: products, error: productsError }, { data: categories, error: categoriesError }] = await Promise.all([
+      const [{ data: products, error: productsError }, { data: categories, error: categoriesError }, { data: sizes }, { data: sauces }, { data: productSauces }] = await Promise.all([
         client.from("products").select("id, category_id, slug, name_es, name_ar, description_es, description_ar, price_cents, image_url, available, featured, sort_order"),
         client.from("categories").select("id, slug"),
+        client.from("product_sizes").select("product_id, size"),
+        client.from("sauces").select("id, name_es, name_ar, available"),
+        client.from("product_sauces").select("product_id, sauce_id"),
       ]);
       if (productsError || categoriesError || !active) return;
 
@@ -28,6 +31,19 @@ export function MenuSection() {
       const staticProductsBySlug = new Map(menuProducts.map((product) => [product.id, product]));
       const nextProducts: MenuProduct[] = [];
       const slugToId: Record<string, string> = {};
+      const sizesByProduct = new Map<string, ProductSize[]>();
+      for (const size of sizes ?? []) {
+        if (typeof size.product_id === "string" && (size.size === "M" || size.size === "L" || size.size === "XL")) {
+          sizesByProduct.set(size.product_id, [...(sizesByProduct.get(size.product_id) ?? []), size.size]);
+        }
+      }
+      const saucesById = new Map<string, { id: string; name: { es: string; ar: string } }>((sauces ?? []).filter((sauce: { id?: unknown; name_es?: unknown; name_ar?: unknown; available?: unknown }) => typeof sauce.id === "string" && typeof sauce.name_es === "string" && typeof sauce.name_ar === "string" && sauce.available === true).map((sauce: { id?: unknown; name_es?: unknown; name_ar?: unknown }) => [sauce.id as string, { id: sauce.id as string, name: { es: sauce.name_es as string, ar: sauce.name_ar as string } }]));
+      const sauceIdsByProduct = new Map<string, string[]>();
+      for (const relation of productSauces ?? []) {
+        if (typeof relation.product_id === "string" && typeof relation.sauce_id === "string" && saucesById.has(relation.sauce_id)) {
+          sauceIdsByProduct.set(relation.product_id, [...(sauceIdsByProduct.get(relation.product_id) ?? []), relation.sauce_id]);
+        }
+      }
       for (const product of products ?? []) {
         if (typeof product.slug !== "string" || typeof product.id !== "string" || typeof product.name_es !== "string" || typeof product.name_ar !== "string") continue;
         const staticProduct = staticProductsBySlug.get(product.slug);
@@ -46,6 +62,8 @@ export function MenuSection() {
           imageUrl: product.image_url ?? undefined,
           available: product.available === true,
           featured: staticProduct?.featured ?? product.featured === true,
+          sizes: sizesByProduct.get(product.id),
+          sauces: sauceIdsByProduct.get(product.id)?.map((sauceId) => saucesById.get(sauceId)!).filter(Boolean),
         });
         slugToId[product.slug] = product.id;
       }

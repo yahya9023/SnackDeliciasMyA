@@ -9,17 +9,22 @@ export type CartItem = {
   unitPriceCents: number;
   quantity: number;
   subtotalCents: number;
+  size?: "M" | "L" | "XL";
+  sauceId?: string;
+  sauceNameEs?: string;
+  sauceNameAr?: string;
+  noSauceSelected?: boolean;
 };
 
 type CartContextValue = {
   items: CartItem[];
   itemCount: number;
   subtotalCents: number;
-  addItem: (product: { productId: string; nameEs: string; nameAr: string; unitPriceCents: number }) => void;
-  increment: (productId: string) => void;
-  decrement: (productId: string) => void;
-  changeQuantity: (productId: string, nextQuantity: number) => void;
-  removeItem: (productId: string) => void;
+  addItem: (product: { productId: string; nameEs: string; nameAr: string; unitPriceCents: number; size?: CartItem["size"]; sauceId?: string; sauceNameEs?: string; sauceNameAr?: string; noSauceSelected?: boolean }) => void;
+  increment: (productId: string, size?: CartItem["size"], sauceId?: string, noSauceSelected?: boolean) => void;
+  decrement: (productId: string, size?: CartItem["size"], sauceId?: string, noSauceSelected?: boolean) => void;
+  changeQuantity: (productId: string, nextQuantity: number, size?: CartItem["size"], sauceId?: string, noSauceSelected?: boolean) => void;
+  removeItem: (productId: string, size?: CartItem["size"], sauceId?: string, noSauceSelected?: boolean) => void;
   migrateProductIds: (mapping: Record<string, string>) => void;
   clearCart: () => void;
 };
@@ -50,6 +55,9 @@ function normalizeCartItem(item: Partial<CartItem>): CartItem | null {
     unitPriceCents,
     quantity,
     subtotalCents: unitPriceCents * quantity,
+    ...(item.size ? { size: item.size } : {}),
+    ...(item.sauceId ? { sauceId: item.sauceId, sauceNameEs: item.sauceNameEs, sauceNameAr: item.sauceNameAr } : {}),
+    ...(item.noSauceSelected ? { noSauceSelected: true } : {}),
   };
 }
 
@@ -65,7 +73,12 @@ function areCartItemsEqual(left: CartItem[], right: CartItem[]) {
       && item.nameAr === other.nameAr
       && item.unitPriceCents === other.unitPriceCents
       && item.quantity === other.quantity
-      && item.subtotalCents === other.subtotalCents;
+      && item.subtotalCents === other.subtotalCents
+      && item.size === other.size
+      && item.sauceId === other.sauceId
+      && item.sauceNameEs === other.sauceNameEs
+      && item.sauceNameAr === other.sauceNameAr
+      && item.noSauceSelected === other.noSauceSelected;
   });
 }
 
@@ -186,13 +199,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const migratedItems = new Map<string, CartItem>();
       currentItems.forEach((item) => {
         const productId = mapping[item.productId] ?? item.productId;
-        const existing = migratedItems.get(productId);
+        const configurationKey = `${productId}:${item.size ?? ""}:${item.sauceId ?? ""}:${item.noSauceSelected ? "no-sauce" : ""}`;
+        const existing = migratedItems.get(configurationKey);
         if (!existing) {
-          migratedItems.set(productId, { ...item, productId });
+          migratedItems.set(configurationKey, { ...item, productId });
           return;
         }
         const quantity = existing.quantity + item.quantity;
-        migratedItems.set(productId, {
+        migratedItems.set(configurationKey, {
           ...existing,
           quantity,
           subtotalCents: existing.unitPriceCents * quantity,
@@ -216,15 +230,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       items,
       itemCount: totals.itemCount,
       subtotalCents: totals.subtotalCents,
-      addItem: ({ productId, nameEs, nameAr, unitPriceCents }) => {
+      addItem: ({ productId, nameEs, nameAr, unitPriceCents, size, sauceId, sauceNameEs, sauceNameAr, noSauceSelected }) => {
         const sanitizedPrice = Number(unitPriceCents);
         if (!productId || !nameEs || !nameAr || !Number.isFinite(sanitizedPrice) || sanitizedPrice < 0) {
           return;
         }
         updateCart((currentItems) => {
-          const existingIndex = currentItems.findIndex((item) => item.productId === productId);
+          const existingIndex = currentItems.findIndex((item) => item.productId === productId && item.size === size && item.sauceId === sauceId && item.noSauceSelected === noSauceSelected);
           if (existingIndex === -1) {
-            return [...currentItems, { productId, nameEs, nameAr, unitPriceCents: sanitizedPrice, quantity: 1, subtotalCents: sanitizedPrice }];
+            return [...currentItems, { productId, nameEs, nameAr, unitPriceCents: sanitizedPrice, quantity: 1, subtotalCents: sanitizedPrice, size, sauceId, sauceNameEs, sauceNameAr, noSauceSelected }];
           }
           const nextItems = [...currentItems];
           const existing = nextItems[existingIndex];
@@ -237,36 +251,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           return nextItems;
         });
       },
-      increment: (productId) => {
+      increment: (productId, size, sauceId, noSauceSelected) => {
         updateCart((currentItems) => currentItems.map((item) => {
-          if (item.productId !== productId) return item;
+          if (item.productId !== productId || item.size !== size || item.sauceId !== sauceId || item.noSauceSelected !== noSauceSelected) return item;
           const quantity = item.quantity + 1;
           return { ...item, quantity, subtotalCents: item.unitPriceCents * quantity };
         }));
       },
-      decrement: (productId) => {
+      decrement: (productId, size, sauceId, noSauceSelected) => {
         updateCart((currentItems) => currentItems
           .map((item) => {
-            if (item.productId !== productId) return item;
+            if (item.productId !== productId || item.size !== size || item.sauceId !== sauceId || item.noSauceSelected !== noSauceSelected) return item;
             const quantity = Math.max(1, item.quantity - 1);
             return { ...item, quantity, subtotalCents: item.unitPriceCents * quantity };
           })
           .filter((item) => item.quantity > 0));
       },
-      changeQuantity: (productId, nextQuantity) => {
+      changeQuantity: (productId, nextQuantity, size, sauceId, noSauceSelected) => {
         if (!Number.isInteger(nextQuantity) || nextQuantity < 1) {
           return;
         }
         updateCart((currentItems) => currentItems
           .map((item) => {
-            if (item.productId !== productId) return item;
+            if (item.productId !== productId || item.size !== size || item.sauceId !== sauceId || item.noSauceSelected !== noSauceSelected) return item;
             const quantity = Math.max(1, nextQuantity);
             return { ...item, quantity, subtotalCents: item.unitPriceCents * quantity };
           })
           .filter((item) => item.quantity > 0));
       },
-      removeItem: (productId) => {
-        updateCart((currentItems) => currentItems.filter((item) => item.productId !== productId));
+      removeItem: (productId, size, sauceId, noSauceSelected) => {
+        updateCart((currentItems) => currentItems.filter((item) => item.productId !== productId || item.size !== size || item.sauceId !== sauceId || item.noSauceSelected !== noSauceSelected));
       },
       migrateProductIds,
       clearCart: () => {

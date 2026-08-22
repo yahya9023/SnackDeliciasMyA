@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "../lib/supabase/server";
@@ -12,6 +13,15 @@ async function requireAdminClient() {
     throw new Error("Unauthorized");
   }
   return createSupabaseServerClient();
+}
+
+async function requireTrustedAdminClient() {
+  const activeAdmin = await getActiveAdmin();
+  if (!activeAdmin) throw new Error("Unauthorized");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) throw new Error("Supabase server environment is not configured");
+  return createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 function invalidInput(message: string): never {
@@ -125,6 +135,55 @@ export async function signOutAdmin() {
   redirect("/admin/login");
 }
 
+export async function updateOrderStatus(formData: FormData) {
+  const supabase = await requireTrustedAdminClient();
+  const orderId = requiredText(formData, "order_id");
+  const status = requiredText(formData, "status");
+  if (status !== "confirmed" && status !== "cancelled") throw new Error("Invalid order status");
+  const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
+  if (error) {
+    console.error("Order status update failed", error);
+    throw new Error("Could not update order status");
+  }
+  revalidatePath("/admin");
+}
+
+export async function deleteAllOrders() {
+  const supabase = await requireTrustedAdminClient();
+
+  const { error: paymentsError } = await supabase.from("payments").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  if (paymentsError) {
+    console.error("Bulk order payment cleanup failed", paymentsError);
+    throw new Error("Could not delete all order payments");
+  }
+
+  const { error: itemsError } = await supabase.from("order_items").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  if (itemsError) {
+    console.error("Bulk order item cleanup failed", itemsError);
+    throw new Error("Could not delete all order items");
+  }
+
+  const { error } = await supabase.from("orders").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  if (error) {
+    console.error("Bulk order deletion failed", error);
+    throw new Error("Could not delete all orders");
+  }
+
+  revalidatePath("/admin");
+}
+
+export async function deleteAllSales() {
+  const supabase = await requireTrustedAdminClient();
+
+  const { error } = await supabase.from("payments").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  if (error) {
+    console.error("Bulk sale deletion failed", error);
+    throw new Error("Could not delete all sales");
+  }
+
+  revalidatePath("/admin");
+}
+
 export async function saveHomepageImage(formData: FormData) {
   const supabase = await requireAdminClient();
   const slot = Number(formData.get("slot"));
@@ -203,6 +262,14 @@ export async function saveProduct(formData: FormData) {
     sort_order: integerValue(formData, "sort_order"),
   };
   await ensureCategoryExists(supabase, payload.category_id);
+  const sizes = formData.getAll("sizes").filter((value): value is string => value === "M" || value === "L" || value === "XL");
+  const sauceIds = formData.getAll("sauce_ids").filter((value): value is string => typeof value === "string" && value.length > 0);
+  if (new Set(sizes).size !== sizes.length) invalidInput("Invalid sizes");
+  if (new Set(sauceIds).size !== sauceIds.length) invalidInput("Invalid sauces");
+  if (sauceIds.length) {
+    const { data: sauces, error: sauceError } = await supabase.from("sauces").select("id").in("id", sauceIds);
+    if (sauceError || (sauces ?? []).length !== sauceIds.length) invalidInput("Invalid sauces");
+  }
   if (removeImage && !image) payload.image_url = null;
 
   let productId = id;
@@ -219,6 +286,19 @@ export async function saveProduct(formData: FormData) {
       throw new Error("Could not save product");
     }
     productId = data.id;
+  }
+
+  if (!productId) throw new Error("Could not save product");
+  const { error: clearSizesError } = await supabase.from("product_sizes").delete().eq("product_id", productId);
+  const { error: clearSaucesError } = await supabase.from("product_sauces").delete().eq("product_id", productId);
+  if (clearSizesError || clearSaucesError) throw new Error("Could not save product options");
+  if (sizes.length) {
+    const { error } = await supabase.from("product_sizes").insert(sizes.map((size) => ({ product_id: productId, size })));
+    if (error) throw new Error("Could not save product sizes");
+  }
+  if (sauceIds.length) {
+    const { error } = await supabase.from("product_sauces").insert(sauceIds.map((sauceId) => ({ product_id: productId, sauce_id: sauceId })));
+    if (error) throw new Error("Could not save product sauces");
   }
 
   if (image && productId) {
@@ -309,6 +389,34 @@ export async function deleteCategory(formData: FormData) {
     console.error("Category deletion failed", error);
     throw new Error("Could not delete category");
   }
+  revalidatePath("/admin");
+  revalidatePath("/");
+}
+
+export async function saveSauce(formData: FormData) {
+  const supabase = await requireAdminClient();
+  const id = optionalText(formData, "id");
+  const payload = {
+    name_es: requiredText(formData, "name_es"),
+    name_ar: requiredText(formData, "name_ar"),
+    available: formData.get("available") === "on",
+  };
+  const result = id
+    ? await supabase.from("sauces").update(payload).eq("id", id)
+    : await supabase.from("sauces").insert(payload);
+  if (result.error) {
+    console.error("Sauce mutation failed", result.error);
+    throw new Error("Could not save sauce");
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+}
+
+export async function deleteSauce(formData: FormData) {
+  const supabase = await requireAdminClient();
+  const id = requiredText(formData, "id");
+  const { error } = await supabase.from("sauces").update({ available: false }).eq("id", id);
+  if (error) throw new Error("Could not deactivate sauce");
   revalidatePath("/admin");
   revalidatePath("/");
 }

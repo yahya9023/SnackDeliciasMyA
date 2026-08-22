@@ -181,6 +181,24 @@ export async function createWebsiteOrder(formData: FormData) {
   }
 
   const productMap = new Map(products.map((product) => [product.id, product]));
+  const [{ data: productSizes, error: sizesError }, { data: productSauces, error: saucesError }] = await Promise.all([
+    client.from("product_sizes").select("product_id, size").in("product_id", productIds),
+    client.from("product_sauces").select("product_id, sauce_id, sauces(id, name_es, name_ar, available)").in("product_id", productIds),
+  ]);
+  if (sizesError || saucesError) throw new Error("PRODUCT_LOOKUP_FAILED");
+  const sizesByProduct = new Map<string, string[]>();
+  for (const entry of productSizes ?? []) {
+    if (typeof entry.product_id === "string" && typeof entry.size === "string") sizesByProduct.set(entry.product_id, [...(sizesByProduct.get(entry.product_id) ?? []), entry.size]);
+  }
+  const saucesByProduct = new Map<string, Map<string, { name_es: string; name_ar: string }>>();
+  for (const entry of productSauces ?? []) {
+    const sauce = Array.isArray(entry.sauces) ? entry.sauces[0] : entry.sauces;
+    if (typeof entry.product_id === "string" && typeof entry.sauce_id === "string" && sauce?.available === true && sauce.name_es !== "Sin salsas" && typeof sauce.name_es === "string" && typeof sauce.name_ar === "string") {
+      const productSaucesMap = saucesByProduct.get(entry.product_id) ?? new Map();
+      productSaucesMap.set(entry.sauce_id, { name_es: sauce.name_es, name_ar: sauce.name_ar });
+      saucesByProduct.set(entry.product_id, productSaucesMap);
+    }
+  }
 
   const normalizedLines = cartItems.map((item) => {
     if (!item || typeof item !== "object") {
@@ -209,6 +227,15 @@ export async function createWebsiteOrder(formData: FormData) {
       throw new Error("QUANTITY_INVALID");
     }
 
+    const requestedSize = typeof item.size === "string" && item.size ? item.size : null;
+    const requestedSauceId = typeof item.sauceId === "string" && item.sauceId ? item.sauceId : null;
+    const noSauceSelected = item.noSauceSelected === true;
+    const availableSizes = sizesByProduct.get(productId) ?? [];
+    const availableSauces = saucesByProduct.get(productId) ?? new Map();
+    if ((availableSizes.length > 0 && (!requestedSize || !availableSizes.includes(requestedSize))) || (availableSizes.length === 0 && requestedSize)) throw new Error("SIZE_INVALID");
+    if ((availableSauces.size > 0 && !noSauceSelected && (!requestedSauceId || !availableSauces.has(requestedSauceId))) || (availableSauces.size === 0 && (requestedSauceId || noSauceSelected)) || (noSauceSelected && requestedSauceId)) throw new Error("SAUCE_INVALID");
+    const sauce = requestedSauceId ? availableSauces.get(requestedSauceId) : undefined;
+
     return {
       productId,
       quantity: safeQuantity,
@@ -216,6 +243,10 @@ export async function createWebsiteOrder(formData: FormData) {
       nameAr: String(product.name_ar ?? ""),
       unitPriceCents,
       subtotalCents: unitPriceCents * safeQuantity,
+      size: requestedSize,
+      sauceId: requestedSauceId,
+      sauceNameEs: noSauceSelected ? "Sin salsas" : sauce?.name_es ?? null,
+      sauceNameAr: noSauceSelected ? "بدون صلصة" : sauce?.name_ar ?? null,
     };
   });
 
@@ -248,6 +279,10 @@ export async function createWebsiteOrder(formData: FormData) {
     unit_price_cents: line.unitPriceCents,
     quantity: line.quantity,
     subtotal_cents: line.subtotalCents,
+    size: line.size,
+    sauce_id: line.sauceId,
+    sauce_name_es: line.sauceNameEs,
+    sauce_name_ar: line.sauceNameAr,
   }));
 
   const { error: insertItemsError } = await client.from("order_items").insert(orderItems);

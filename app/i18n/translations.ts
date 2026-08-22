@@ -52,6 +52,9 @@ export type TranslationCopy = {
     unavailable: string;
     imagePlaceholder: string;
     discover: string;
+    size: string;
+    sauce: string;
+    chooseSauce: string;
   };
   favorites: {
     kicker: string;
@@ -210,7 +213,7 @@ const spanish: TranslationCopy = {
       { label: "06", title: "Zumos y bebidas", description: "El frescor que completa el plan.", tone: "mint" },
     ],
   },
-  menu: { kicker: "La carta", title: "Elige tu próximo antojo.", description: "Explora nuestras categorías y descubre una mezcla de tradición marroquí y favoritos de snack.", all: "Todo", categoryCount: "productos", featured: "Favorito", unavailable: "No disponible por ahora", imagePlaceholder: "Imagen pendiente", discover: "Descubrir" },
+  menu: { kicker: "La carta", title: "Elige tu próximo antojo.", description: "Explora nuestras categorías y descubre una mezcla de tradición marroquí y favoritos de snack.", all: "Todo", categoryCount: "productos", featured: "Favorito", unavailable: "No disponible por ahora", imagePlaceholder: "Imagen pendiente", discover: "Descubrir", size: "Tamaño", sauce: "Salsa", chooseSauce: "Elige una salsa" },
   favorites: {
     kicker: "Los favoritos", title: "Más pedidos", description: "Lo que vuelve a la mesa una y otra vez.", action: "Ver todo el menú", placeholder: "Imagen pendiente", add: "Descubrir",
     items: [
@@ -245,7 +248,7 @@ const arabic: TranslationCopy = {
       { label: "٠٦", title: "عصائر ومشروبات", description: "انتعاش يكمل خطتك.", tone: "mint" },
     ],
   },
-  menu: { kicker: "القائمة", title: "اختر رغبتك القادمة.", description: "استكشف فئاتنا واكتشف مزيجاً من التقاليد المغربية ومفضلات السناك.", all: "الكل", categoryCount: "منتجات", featured: "مفضل", unavailable: "غير متوفر حالياً", imagePlaceholder: "صورة قريباً", discover: "اكتشف" },
+  menu: { kicker: "القائمة", title: "اختر رغبتك القادمة.", description: "استكشف فئاتنا واكتشف مزيجاً من التقاليد المغربية ومفضلات السناك.", all: "الكل", categoryCount: "منتجات", featured: "مفضل", unavailable: "غير متوفر حالياً", imagePlaceholder: "صورة قريباً", discover: "اكتشف", size: "الحجم", sauce: "الصلصة", chooseSauce: "اختر صلصة" },
   favorites: {
     kicker: "المفضلة", title: "الأكثر طلباً", description: "ما يعود إلى المائدة مرة بعد مرة.", action: "عرض القائمة كاملة", placeholder: "صورة قريباً", add: "اكتشف",
     items: [

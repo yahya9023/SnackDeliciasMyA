@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ImagePlaceholder } from "../home/ImagePlaceholder";
 import { useLanguage } from "../i18n/LanguageProvider";
 import type { Locale } from "../../i18n/translations";
-import type { MenuProduct } from "../../data/menu-data";
+import type { MenuProduct, ProductSize } from "../../data/menu-data";
 import { useCart } from "../cart/CartContext";
 import { trackProductWhatsAppClick } from "../../actions";
 import { buildWhatsAppLink } from "../../lib/whatsapp";
@@ -22,12 +22,19 @@ function formatPrice(value: number | undefined) {
   return `${(value / 100).toFixed(2)}€`;
 }
 
+const NO_SAUCE_VALUE = "__no_sauce__";
+
 export function MenuProductCard({ product, locale, featuredLabel, unavailableLabel, imagePlaceholder }: MenuProductCardProps) {
   const name = product.name[locale];
   const description = product.description[locale];
   const { addItem } = useCart();
   const { copy } = useLanguage();
   const [isTrackingWhatsApp, setIsTrackingWhatsApp] = useState(false);
+  const [selectedSize, setSelectedSize] = useState<ProductSize | undefined>();
+  const [selectedSauceId, setSelectedSauceId] = useState<string | undefined>();
+  const noSauceSelected = selectedSauceId === NO_SAUCE_VALUE;
+  const assignedSauces = product.sauces?.filter((sauce) => sauce.name.es !== "Sin salsas") ?? [];
+  const selectedSauce = assignedSauces.find((sauce) => sauce.id === selectedSauceId);
 
   const handleWhatsAppClick = async () => {
     if (!product.databaseId) {
@@ -54,16 +61,23 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
         </div>
         <h3>{name}</h3>
         <p>{description}</p>
+        {product.sizes?.length ? <fieldset className="menu-product-card__options"><legend>{copy.menu.size}</legend><div className="menu-product-card__choices">{product.sizes.map((size) => <label key={size}><input checked={selectedSize === size} name={`size-${product.id}`} onChange={() => setSelectedSize(size)} type="radio" value={size} /><span>{size}</span></label>)}</div></fieldset> : null}
+        {assignedSauces.length ? <label className="menu-product-card__sauce">{copy.menu.sauce}<select onChange={(event) => setSelectedSauceId(event.target.value)} value={selectedSauceId ?? ""}><option value="">{copy.menu.chooseSauce}</option>{assignedSauces.map((sauce) => <option key={sauce.id} value={sauce.id}>{sauce.name[locale]}</option>)}<option value={NO_SAUCE_VALUE}>Sin salsas</option></select></label> : null}
         {product.available === false ? <span className="menu-product-card__unavailable">{unavailableLabel}</span> : (
           <div className="menu-product-card__actions">
             <button
               className="menu-product-card__add"
-              disabled={!product.databaseId}
+              disabled={!product.databaseId || (Boolean(product.sizes?.length) && !selectedSize) || (assignedSauces.length > 0 && !selectedSauceId)}
               onClick={() => product.databaseId && addItem({
                 productId: product.databaseId,
                 nameEs: product.name.es,
                 nameAr: product.name.ar,
                 unitPriceCents: product.price ?? 0,
+                size: selectedSize,
+                sauceId: selectedSauce?.id,
+                sauceNameEs: selectedSauce?.name.es,
+                sauceNameAr: selectedSauce?.name.ar,
+                noSauceSelected,
               })}
               type="button"
             >
