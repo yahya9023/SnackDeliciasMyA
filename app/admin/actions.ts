@@ -113,6 +113,16 @@ export async function signOutAdmin() {
   redirect("/admin/login");
 }
 
+export async function clearWhatsAppAnalytics() {
+  const supabase = await requireAdminClient();
+  const { error } = await supabase.from("product_whatsapp_clicks").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  if (error) {
+    console.error("WhatsApp analytics deletion failed", { code: error.code, message: error.message });
+    throw new Error("Could not clear WhatsApp analytics");
+  }
+  revalidatePath("/admin");
+}
+
 export async function saveProduct(formData: FormData) {
   const supabase = await requireAdminClient();
   const id = optionalText(formData, "id");

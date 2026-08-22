@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "../i18n/LanguageProvider";
-import { deleteCategory, deleteProduct, saveCategory, saveProduct, signOutAdmin } from "../../admin/actions";
+import { clearWhatsAppAnalytics, deleteCategory, deleteProduct, saveCategory, saveProduct, signOutAdmin } from "../../admin/actions";
 
 type AdminRow = Record<string, string | number | boolean | null>;
 
@@ -22,6 +22,8 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
   const [isPending, startTransition] = useTransition();
   const [actionError, setActionError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
+  const [isClearingAnalytics, setIsClearingAnalytics] = useState(false);
 
   function runAction(action: (formData: FormData) => Promise<void>, formData: FormData) {
     setActionError("");
@@ -38,6 +40,20 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
         }
       }
     });
+  }
+
+  function clearAnalytics() {
+    setIsClearingAnalytics(true);
+    setActionError("");
+    setSuccessMessage("");
+    void clearWhatsAppAnalytics()
+      .then(() => {
+        setIsClearDialogOpen(false);
+        setSuccessMessage("Historial eliminado correctamente.");
+        router.refresh();
+      })
+      .catch(() => setActionError("No se pudo eliminar el historial. Inténtalo de nuevo."))
+      .finally(() => setIsClearingAnalytics(false));
   }
 
   return (
@@ -57,7 +73,8 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
         {section === "categories" ? <CategoryManager categories={categories} editingId={categoryId} setEditingId={setCategoryId} copy={copy.admin} pending={isPending} onSave={runAction} /> : null}
         {section === "orders" ? <OrdersSection orders={orders} orderItems={orderItems} copy={copy.admin} /> : null}
         {section === "sales" ? <SalesSection payments={payments} orders={orders} copy={copy.admin} /> : null}
-        {section === "whatsapp" ? <WhatsAppSection analytics={whatsappAnalytics} recent={whatsappRecent} /> : null}
+        {section === "whatsapp" ? <WhatsAppSection analytics={whatsappAnalytics} recent={whatsappRecent} onClear={() => setIsClearDialogOpen(true)} /> : null}
+        {isClearDialogOpen ? <div className="admin-modal-backdrop" role="presentation"><section aria-labelledby="clear-whatsapp-title" aria-modal="true" className="admin-modal" role="dialog"><h2 id="clear-whatsapp-title">¿Eliminar historial de WhatsApp?</h2><p>Esta acción eliminará permanentemente todos los clicks registrados de WhatsApp. Los productos, pedidos y pagos no se verán afectados.</p><div className="admin-modal-actions"><button className="button-secondary" disabled={isClearingAnalytics} onClick={() => setIsClearDialogOpen(false)} type="button">Cancelar</button><button className="button-danger" disabled={isClearingAnalytics} onClick={clearAnalytics} type="button">{isClearingAnalytics ? "Eliminando..." : "Eliminar historial"}</button></div></section></div> : null}
       </section>
     </main>
   );
@@ -100,10 +117,10 @@ function SalesSection({ payments, orders, copy }: { payments: AdminRow[]; orders
   return <div className="admin-manager"><div className="admin-section-heading"><div><h2>{copy.sales}</h2><p>{payments.length} pagos · {formatAdminAmount(paidCents)} cobrados</p></div></div><div className="admin-data-list">{payments.map((payment) => { const order = orderById.get(String(payment.order_id)); return <article className="admin-data-row" key={String(payment.id)}><div><strong>{String(order?.order_reference ?? payment.order_id)}</strong><span>{order ? String(order.customer_name) : ""}</span><span>{formatAdminDate(payment.created_at)} · {String(payment.provider)}</span><span className="admin-status"><span>Pago:</span><strong className={`admin-status__badge admin-status__badge--${statusTone(payment.status)}`}>{statusLabel(payment.status)}</strong></span></div><strong>{formatAdminAmount(payment.amount_cents)}</strong></article>; })}</div></div>;
 }
 
-function WhatsAppSection({ analytics, recent }: { analytics: WhatsAppAnalyticsRow[]; recent: WhatsAppRecentRow[] }) {
+function WhatsAppSection({ analytics, recent, onClear }: { analytics: WhatsAppAnalyticsRow[]; recent: WhatsAppRecentRow[]; onClear: () => void }) {
   const totalClicks = analytics.reduce((total, product) => total + product.clickCount, 0);
   const mostClicked = analytics[0];
-  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>WhatsApp</h2><p>{totalClicks} clicks · {analytics.length} productos{mostClicked ? ` · Más solicitado: ${mostClicked.productName}` : ""}</p></div></div>{analytics.length ? <div className="admin-data-list">{analytics.map((product) => <article className="admin-data-row" key={product.productId}><div><strong>{product.productName}</strong><span>{product.clickCount} {product.clickCount === 1 ? "click" : "clicks"}</span><span>Último click: {formatAdminDate(product.lastClickedAt)}</span></div></article>)}</div> : <div className="admin-placeholder"><p>No hay clicks de WhatsApp registrados.</p></div>}{recent.length ? <div className="admin-data-list admin-data-list--recent"><h3>Clicks recientes</h3>{recent.map((click, index) => <article className="admin-data-row" key={`${click.productId}-${click.clickedAt}-${index}`}><div><strong>{click.productName}</strong><span>{formatAdminDate(click.clickedAt)}</span></div></article>)}</div> : null}</div>;
+  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>WhatsApp</h2><p>{totalClicks} clicks · {analytics.length} productos{mostClicked ? ` · Más solicitado: ${mostClicked.productName}` : ""}</p></div><button className="button-danger" disabled={totalClicks === 0} onClick={onClear} type="button">Eliminar historial</button></div>{analytics.length ? <div className="admin-data-list">{analytics.map((product) => <article className="admin-data-row" key={product.productId}><div><strong>{product.productName}</strong><span>{product.clickCount} {product.clickCount === 1 ? "click" : "clicks"}</span><span>Último click: {formatAdminDate(product.lastClickedAt)}</span></div></article>)}</div> : <div className="admin-placeholder"><p>No hay clicks de WhatsApp registrados.</p></div>}{recent.length ? <div className="admin-data-list admin-data-list--recent"><h3>Clicks recientes</h3>{recent.map((click, index) => <article className="admin-data-row" key={`${click.productId}-${click.clickedAt}-${index}`}><div><strong>{click.productName}</strong><span>{formatAdminDate(click.clickedAt)}</span></div></article>)}</div> : null}</div>;
 }
 
 type ManagerCopy = Record<string, string>;
