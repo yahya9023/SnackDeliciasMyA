@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "../cart/CartContext";
 import { CartDrawer } from "../cart/CartDrawer";
@@ -14,6 +14,7 @@ export function HomeHeader() {
   const { itemCount } = useCart();
   const [isOpen, setIsOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [isSticky, setIsSticky] = useState(false);
   const links = [
     { href: "#home", label: copy.navigation.home },
     { href: "#menu", label: copy.navigation.menu },
@@ -21,9 +22,31 @@ export function HomeHeader() {
     { href: "#contact", label: copy.navigation.contact },
   ];
 
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsSticky(window.scrollY > 12);
+    };
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowBackToTop(window.scrollY > 240);
+    };
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
   return (
     <>
-      <header className="site-header">
+      <header className={`site-header ${isSticky ? "site-header--sticky" : ""}`}>
         <div className="page-container flex min-h-20 items-center justify-between gap-4">
           <a className="brand-mark" href="#home" onClick={() => setIsOpen(false)}>
             <span className="brand-mark__dot" aria-hidden="true" />
@@ -55,6 +78,15 @@ export function HomeHeader() {
           </div>
         </div>
       </header>
+
+      <button
+        aria-label="Back to top"
+        className={`back-to-top ${showBackToTop ? "back-to-top--visible" : ""}`}
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        type="button"
+      >
+        <span aria-hidden="true">↑</span>
+      </button>
 
       <CartDrawer
         onCheckout={() => {

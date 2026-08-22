@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { createWebsiteOrder } from "../actions";
@@ -204,6 +205,9 @@ function CheckoutPageContent() {
 
   return (
     <main className="checkout-page">
+      <div className="page-container" style={{ paddingTop: "1rem" }}>
+        <Link className="button-primary" href="/#home">Inicio</Link>
+      </div>
       <div className="page-container checkout-shell">
         <div className="checkout-panel">
           <p className="eyebrow">{copy.cart.title}</p>

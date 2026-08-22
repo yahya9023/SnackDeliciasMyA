@@ -2,6 +2,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
+import { buildWhatsAppLink } from "./lib/whatsapp";
 
 const ORDER_FORM_CART = "cart";
 const ORDER_FORM_CUSTOMER_NAME = "customer_name";
@@ -85,6 +86,54 @@ function getStripeClient() {
   }
 
   return new Stripe(stripeSecretKey);
+}
+
+export async function trackProductWhatsAppClick(productId: string) {
+  const normalizedProductId = typeof productId === "string" ? productId.trim() : "";
+  if (!uuidPattern.test(normalizedProductId)) {
+    return { ok: false, url: "" };
+  }
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
+
+  if (!url || !serviceRoleKey || !whatsappNumber) {
+    return { ok: false, url: "" };
+  }
+
+  const client = createClient(url, serviceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  const { data: product, error: productLookupError } = await client
+    .from("products")
+    .select("id, name_es, available")
+    .eq("id", normalizedProductId)
+    .maybeSingle();
+
+  if (productLookupError || !product || product.available !== true) {
+    return { ok: false, url: "" };
+  }
+
+  const whatsappUrl = buildWhatsAppLink(product.name_es);
+  if (!whatsappUrl) {
+    return { ok: false, url: "" };
+  }
+
+  const { error: insertError } = await client.from("product_whatsapp_clicks").insert({
+    product_id: product.id,
+  });
+
+  if (insertError) {
+    console.error("WhatsApp click tracking failed", insertError);
+    return { ok: false, url: whatsappUrl };
+  }
+
+  return { ok: true, url: whatsappUrl };
 }
 
 export async function createWebsiteOrder(formData: FormData) {

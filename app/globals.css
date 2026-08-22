@@ -131,8 +131,16 @@ button:focus-visible {
   .site-header {
     background: rgb(248 244 237 / 90%);
     border-bottom: 1px solid var(--border);
-    position: relative;
+    position: sticky;
+    top: 0;
+    transition: background-color 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
     z-index: 10;
+  }
+
+  .site-header--sticky {
+    background: rgb(248 244 237 / 96%);
+    border-color: rgb(175 146 120 / 42%);
+    box-shadow: 0 0.35rem 1rem rgb(36 27 22 / 8%);
   }
 
   .brand-mark {
@@ -175,6 +183,36 @@ button:focus-visible {
   .header-cart-button { align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; color: var(--foreground); cursor: pointer; display: inline-flex; font-size: 0.76rem; font-weight: 700; gap: 0.45rem; min-height: 2.7rem; padding: 0.55rem 0.8rem; }
   .header-cart-button span { align-items: center; background: var(--primary); border-radius: 999px; color: #fffdf9; display: inline-flex; font-size: 0.68rem; height: 1.2rem; justify-content: center; min-width: 1.2rem; padding: 0.1rem 0.35rem; }
   .menu-toggle { align-items: center; background: transparent; border: 0; display: inline-flex; flex-direction: column; gap: 0.24rem; padding: 0.6rem; }
+  .back-to-top {
+    background: var(--primary);
+    border: 0;
+    border-radius: 999px;
+    bottom: 1.25rem;
+    box-shadow: 0 0.7rem 1.6rem rgb(184 76 47 / 25%);
+    color: #fffdf9;
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 1.35rem;
+    height: 3rem;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    position: fixed;
+    right: 1.25rem;
+    transform: translateY(0.8rem);
+    transition: opacity 180ms ease, transform 180ms ease, background-color 180ms ease;
+    width: 3rem;
+    z-index: 30;
+  }
+  .back-to-top:hover {
+    background: var(--primary-dark);
+    transform: translateY(-2px);
+  }
+  .back-to-top--visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
   .menu-toggle span { background: var(--foreground); display: block; height: 2px; width: 1.2rem; }
 
   .hero-section { overflow: hidden; }
@@ -249,7 +287,36 @@ button:focus-visible {
   .menu-product-card h3 { font-size: 1rem; margin-top: 0.85rem; }
   .menu-product-card p { color: var(--muted); font-size: 0.8rem; line-height: 1.55; margin-top: 0.45rem; }
   .menu-product-card__unavailable { color: var(--primary); display: inline-block; font-size: 0.7rem; font-weight: 700; margin-top: 0.9rem; }
-  .menu-product-card__add { background: var(--primary); border: 0; border-radius: 0.65rem; color: #fffdf9; cursor: pointer; font: inherit; font-size: 0.76rem; font-weight: 700; margin-top: 1rem; min-height: 2.6rem; padding: 0.6rem 0.9rem; width: fit-content; }
+  .menu-product-card__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+  .menu-product-card__add { background: var(--primary); border: 0; border-radius: 0.65rem; color: #fffdf9; cursor: pointer; font: inherit; font-size: 0.76rem; font-weight: 700; min-height: 2.6rem; padding: 0.6rem 0.9rem; width: fit-content; }
+  .menu-product-card__whatsapp {
+    align-items: center;
+    background: linear-gradient(180deg, #2f5167 0%, #24445a 100%);
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 0.65rem;
+    box-shadow: 0 0.35rem 0.8rem rgb(47 81 103 / 15%);
+    color: #fffdf9;
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    justify-content: center;
+    min-height: 2.6rem;
+    min-width: 2.6rem;
+    padding: 0.6rem;
+    transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+    width: fit-content;
+  }
+  .menu-product-card__whatsapp:hover {
+    background: linear-gradient(180deg, #355d7d 0%, #24445a 100%);
+    box-shadow: 0 0.5rem 1rem rgb(47 81 103 / 20%);
+    transform: translateY(-1px) scale(1.04);
+  }
+  .menu-product-card__whatsapp:disabled { cursor: not-allowed; opacity: 0.72; }
+  .menu-product-card__whatsapp-icon {
+    display: block;
+    height: 1.1rem;
+    width: 1.1rem;
+  }
 
   .cart-overlay { background: rgb(36 27 22 / 46%); inset: 0; position: fixed; z-index: 40; }
   .cart-drawer { background: var(--surface); box-shadow: 0 1.5rem 3rem rgb(36 27 22 / 18%); display: flex; flex-direction: column; height: 100%; max-width: 30rem; padding: 1.25rem; position: absolute; right: 0; width: min(100%, 30rem); }
