@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { CartProvider } from "./components/cart/CartContext";
 import { LanguageProvider } from "./components/i18n/LanguageProvider";
+import { OrderNotificationStack } from "./components/notifications/OrderNotificationStack";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col">
         <LanguageProvider>
           <CartProvider>{children}</CartProvider>
+          <OrderNotificationStack />
         </LanguageProvider>
       </body>
     </html>

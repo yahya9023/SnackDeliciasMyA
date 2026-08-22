@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
+import type { RealtimePostgresInsertPayload } from "@supabase/supabase-js";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { ImagePlaceholder } from "../home/ImagePlaceholder";
+import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import { clearWhatsAppAnalytics, deleteAllOrders, deleteAllSales, deleteCategory, deleteHomepageImage, deleteProduct, deleteSauce, saveCategory, saveHomepageImage, saveProduct, saveSauce, signOutAdmin, updateOrderStatus } from "../../admin/actions";
 
 type AdminRow = Record<string, string | number | boolean | null>;
@@ -13,6 +15,8 @@ type AdminRow = Record<string, string | number | boolean | null>;
 type AdminDashboardProps = { admin: AdminRow; products: AdminRow[]; categories: AdminRow[]; orders: AdminRow[]; orderItems: AdminRow[]; payments: AdminRow[]; whatsappAnalytics: WhatsAppAnalyticsRow[]; whatsappRecent: WhatsAppRecentRow[]; homepageImages: AdminRow[]; sauces: AdminRow[]; productSizes: AdminRow[]; productSauces: AdminRow[]; error: string };
 type WhatsAppAnalyticsRow = { productId: string; productName: string; clickCount: number; lastClickedAt: string };
 type WhatsAppRecentRow = { productId: string; productName: string; clickedAt: string };
+type AdminOrderRealtime = { id?: string; order_reference?: string; customer_name?: string; total_cents?: number; payment_status?: string; source?: string };
+type AdminOrderNotification = { id: string; orderReference: string; customerName: string; totalCents: number; paymentStatus: "paid" | "pending"; createdAt: number };
 type AdminSection = "products" | "categories" | "sauces" | "orders" | "sales" | "whatsapp" | "homepage-images";
 
 const sectionQueryValues: Record<AdminSection, string> = {
@@ -44,6 +48,84 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
   const [isClearingAnalytics, setIsClearingAnalytics] = useState(false);
   const [orderAction, setOrderAction] = useState<{ id: string; reference: string; status: "confirmed" | "cancelled" } | null>(null);
   const [bulkDeleteTarget, setBulkDeleteTarget] = useState<"orders" | "sales" | null>(null);
+  const [notifications, setNotifications] = useState<AdminOrderNotification[]>([]);
+  const [highlightedOrderId, setHighlightedOrderId] = useState<string | null>(null);
+  const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">("unsupported");
+  const [pushStatus, setPushStatus] = useState("Aún no has activado las notificaciones.");
+  const [isRegisteringPush, setIsRegisteringPush] = useState(false);
+  const seenOrderIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    function initPushState() {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        setPushPermission("unsupported");
+        setPushStatus("Tu navegador no soporta notificaciones push.");
+        return;
+      }
+
+      const nextPermission = Notification.permission === "granted" ? "granted" : Notification.permission === "denied" ? "denied" : "default";
+      setPushPermission(nextPermission);
+
+      if (nextPermission === "granted") {
+        setPushStatus("✓ Notificaciones de pedidos activadas");
+      } else if (nextPermission === "denied") {
+        setPushStatus("Las notificaciones del navegador están deshabilitadas. Actívalas en la configuración del navegador.");
+      }
+    }
+
+    initPushState();
+  }, []);
+
+  useEffect(() => {
+    const knownOrderIds = new Set((orders ?? []).map((order) => String(order.id)));
+    seenOrderIdsRef.current = knownOrderIds;
+  }, [orders]);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase.channel("admin-new-order-alerts");
+
+    const subscription = channel.on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "orders" },
+      (payload: RealtimePostgresInsertPayload<Record<string, unknown>>) => {
+        const newOrder = payload.new as Partial<AdminOrderRealtime>;
+        const orderId = String(newOrder.id ?? "");
+        const paymentStatus = String(newOrder.payment_status ?? "pending");
+        const orderReference = String(newOrder.order_reference ?? orderId);
+        const source = String(newOrder.source ?? "");
+
+        if (!orderId || source !== "website" || seenOrderIdsRef.current.has(orderId)) return;
+
+        const nextNotification: AdminOrderNotification = {
+          id: orderId,
+          orderReference,
+          customerName: String(newOrder.customer_name ?? "Cliente"),
+          totalCents: Number(newOrder.total_cents ?? 0),
+          paymentStatus: paymentStatus === "paid" ? "paid" : "pending",
+          createdAt: Date.now(),
+        };
+
+        seenOrderIdsRef.current.add(orderId);
+        setNotifications((current) => [nextNotification, ...current.filter((item) => item.id !== nextNotification.id)].slice(0, 3));
+        setHighlightedOrderId(orderId);
+      },
+    );
+
+    void subscription.subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!highlightedOrderId) return;
+    const timeoutId = window.setTimeout(() => setHighlightedOrderId(null), 5000);
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightedOrderId]);
 
   useEffect(() => {
     if (!orderAction) return;
@@ -127,6 +209,69 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
     });
   }
 
+  async function enableOrderNotifications() {
+    if (typeof window === "undefined") return;
+
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setPushPermission("unsupported");
+      setPushStatus("Tu navegador no soporta Web Push.");
+      return;
+    }
+
+    setIsRegisteringPush(true);
+    setPushStatus("Activando notificaciones...");
+
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setPushPermission(permission);
+        setPushStatus("Las notificaciones quedaron desactivadas por el navegador.");
+        return;
+      }
+
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+      if (!publicKey) {
+        setPushPermission("granted");
+        setPushStatus("Falta la clave pública VAPID para activar Web Push.");
+        return;
+      }
+
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+
+      const response = await fetch("/api/admin/push-subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription.toJSON()),
+      });
+
+      if (!response.ok) {
+        throw new Error("SAVE_SUBSCRIPTION_FAILED");
+      }
+
+      setPushPermission("granted");
+      setPushStatus("✓ Notificaciones de pedidos activadas");
+    } catch {
+      setPushPermission(Notification.permission === "granted" ? "granted" : "default");
+      setPushStatus("No se pudo activar la suscripción de notificaciones. Inténtalo de nuevo.");
+    } finally {
+      setIsRegisteringPush(false);
+    }
+  }
+
+  function dismissNotification(notificationId: string) {
+    setNotifications((current) => current.filter((notification) => notification.id !== notificationId));
+  }
+
+  function handleNotificationClick(notification: AdminOrderNotification) {
+    dismissNotification(notification.id);
+    navigateToSection("orders");
+    setHighlightedOrderId(notification.id);
+  }
+
   return (
     <main className="admin-shell">
       <aside className="admin-sidebar">
@@ -138,12 +283,23 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
       </aside>
       <section className="admin-content">
         <header className="admin-header"><div><p className="eyebrow">{copy.admin.dashboard}</p><h1>{section === "products" ? copy.admin.products : section === "categories" ? copy.admin.categories : section === "sauces" ? "Salsas" : section === "orders" ? copy.admin.orders : section === "sales" ? copy.admin.sales : section === "whatsapp" ? "WhatsApp" : "Fotos del inicio"}</h1></div><div className="admin-user"><strong>{String(admin.display_name || admin.email)}</strong><span>{String(admin.role)}</span></div></header>
+        <div className="admin-push-toggle">
+          {pushPermission === "granted" ? (
+            <div className="admin-push-toggle__status">✓ Notificaciones de pedidos activadas</div>
+          ) : (
+            <button className="button-primary" disabled={isRegisteringPush} onClick={enableOrderNotifications} type="button">
+              {isRegisteringPush ? "Activando..." : "Activar notificaciones de pedidos"}
+            </button>
+          )}
+          {pushStatus ? <p className="admin-push-toggle__message">{pushStatus}</p> : null}
+        </div>
         {error || actionError ? <p className="admin-error" role="alert">{actionError || error}</p> : null}
         {successMessage ? <p className="admin-success" role="status">{successMessage}</p> : null}
+        {notifications.length ? <div className="admin-notification-stack" aria-live="polite">{notifications.map((notification) => <button className={`admin-notification admin-notification--${notification.paymentStatus === "paid" ? "paid" : "pending"}`} key={notification.id} onClick={() => handleNotificationClick(notification)} type="button"><div className="admin-notification__header"><span aria-hidden="true">🛎</span><strong>Nuevo pedido online</strong><span className="admin-notification__close" onClick={(event) => { event.stopPropagation(); dismissNotification(notification.id); }} role="button" tabIndex={0} aria-label="Cerrar notificación">×</span></div><p>{notification.orderReference}</p><div className="admin-notification__meta"><span>{notification.paymentStatus === "paid" ? "Pagado" : "Pendiente de pago"}</span><span>{notification.customerName}</span><span>{formatAdminAmount(notification.totalCents)}</span></div></button>)}</div> : null}
         {section === "products" ? <ProductManager products={products} categories={categories} sauces={sauces} productSizes={productSizes} productSauces={productSauces} editingId={productId} setEditingId={setProductId} copy={copy.admin} pending={isPending} onSave={runAction} /> : null}
         {section === "categories" ? <CategoryManager categories={categories} editingId={categoryId} setEditingId={setCategoryId} copy={copy.admin} pending={isPending} onSave={runAction} /> : null}
         {section === "sauces" ? <SauceManager sauces={sauces} editingId={categoryId} setEditingId={setCategoryId} copy={copy.admin} pending={isPending} onSave={runAction} /> : null}
-        {section === "orders" ? <OrdersSection orders={orders} orderItems={orderItems} products={products} onRequestStatusChange={(order) => setOrderAction(order)} onRequestBulkDelete={() => setBulkDeleteTarget("orders")} copy={copy.admin} /> : null}
+        {section === "orders" ? <OrdersSection orders={orders} orderItems={orderItems} products={products} onRequestStatusChange={(order) => setOrderAction(order)} onRequestBulkDelete={() => setBulkDeleteTarget("orders")} highlightedOrderId={highlightedOrderId} copy={copy.admin} /> : null}
         {section === "sales" ? <SalesSection payments={payments} orders={orders} onRequestBulkDelete={() => setBulkDeleteTarget("sales")} copy={copy.admin} /> : null}
         {section === "whatsapp" ? <WhatsAppSection analytics={whatsappAnalytics} recent={whatsappRecent} onClear={() => setIsClearDialogOpen(true)} /> : null}
         {section === "homepage-images" ? <HomepageImagesSection images={homepageImages} pending={isPending} onSave={runAction} /> : null}
@@ -153,6 +309,19 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
       </section>
     </main>
   );
+}
+
+function urlBase64ToUint8Array(value: string) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+  const normalized = padded.length % 4 === 0 ? padded : `${padded}${"=".repeat(4 - (padded.length % 4))}`;
+  const binary = atob(normalized);
+  const bytes = new Uint8Array(binary.length);
+
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+
+  return bytes;
 }
 
 function formatAdminDate(value: unknown) {
@@ -197,10 +366,10 @@ function OrderStatusAction({ order, onRequest }: { order: AdminRow; onRequest: (
   return <button className="button-secondary admin-order-status-action" onClick={() => onRequest({ id: String(order.id), reference: String(order.order_reference), status: action.nextStatus as "confirmed" | "cancelled" })} type="button">{action.label}</button>;
 }
 
-function OrdersSection({ orders, orderItems, products, onRequestStatusChange, onRequestBulkDelete, copy }: { orders: AdminRow[]; orderItems: AdminRow[]; products: AdminRow[]; onRequestStatusChange: (action: { id: string; reference: string; status: "confirmed" | "cancelled" }) => void; onRequestBulkDelete: () => void; copy: ManagerCopy }) {
+function OrdersSection({ orders, orderItems, products, onRequestStatusChange, onRequestBulkDelete, highlightedOrderId, copy }: { orders: AdminRow[]; orderItems: AdminRow[]; products: AdminRow[]; onRequestStatusChange: (action: { id: string; reference: string; status: "confirmed" | "cancelled" }) => void; onRequestBulkDelete: () => void; highlightedOrderId: string | null; copy: ManagerCopy }) {
   const imageByProductName = new Map(products.map((product) => [String(product.name_es), typeof product.image_url === "string" ? product.image_url : null]));
   if (!orders.length) return <div className="admin-manager"><div className="admin-section-heading"><div><h2>{copy.orders}</h2><p>{copy.emptyOrders ?? "No hay pedidos registrados."}</p></div><button className="button-danger admin-section-delete-button" disabled={orders.length === 0} onClick={onRequestBulkDelete} type="button">🗑 Eliminar todo</button></div><div className="admin-placeholder"><p>{copy.emptyOrders ?? "No hay pedidos registrados."}</p></div></div>;
-  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>{copy.orders}</h2><p>{orders.length} pedidos</p></div><button className="button-danger admin-section-delete-button" onClick={onRequestBulkDelete} type="button">🗑 Eliminar todo</button></div><div className="admin-data-list">{orders.map((order) => <article className={`admin-data-row${orderCardTone(order.status)}`} key={String(order.id)}><div><strong>{String(order.order_reference)}</strong><span>{String(order.customer_name)} · {String(order.customer_phone)}</span><span>{formatAdminDate(order.created_at)}</span><div className="admin-statuses"><span className="admin-status"><span>Pedido:</span><strong className={`admin-status__badge admin-status__badge--${statusTone(order.status)}`}>{statusLabel(order.status)}</strong></span><span className="admin-status"><span>Pago:</span><strong className={`admin-status__badge admin-status__badge--${statusTone(order.payment_status)}`}>{statusLabel(order.payment_status)}</strong></span></div><OrderStatusAction onRequest={onRequestStatusChange} order={order} />{order.customer_email ? <span>{String(order.customer_email)}</span> : null}{order.notes ? <span>{String(order.notes)}</span> : null}<div className="admin-data-row__items">{orderItems.filter((item) => item.order_id === order.id).map((item) => <div className="admin-order-item" key={String(item.id)}><ImagePlaceholder className="admin-order-item__image" imageUrl={imageByProductName.get(String(item.product_name_es))} label={String(item.product_name_es)} tone="saffron" /><div className="admin-order-item__details"><div className="admin-order-item__headline"><strong>{String(item.product_name_es)}</strong><span>×{String(item.quantity)}</span><strong>{formatAdminAmount(item.subtotal_cents)}</strong></div><div className="admin-order-item__meta">{item.size ? <span><b>Tamaño:</b> {String(item.size)}</span> : null}{item.sauce_name_es ? <span><b>Salsa:</b> {String(item.sauce_name_es)}</span> : null}</div></div></div>)}</div></div><strong>{formatAdminAmount(order.total_cents)}</strong></article>)}</div></div>;
+  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>{copy.orders}</h2><p>{orders.length} pedidos</p></div><button className="button-danger admin-section-delete-button" onClick={onRequestBulkDelete} type="button">🗑 Eliminar todo</button></div><div className="admin-data-list">{orders.map((order) => <article className={`admin-data-row${orderCardTone(order.status)}${highlightedOrderId === String(order.id) ? " admin-data-row--highlighted" : ""}`} key={String(order.id)}><div><strong>{String(order.order_reference)}</strong><span>{String(order.customer_name)} · {String(order.customer_phone)}</span><span>{formatAdminDate(order.created_at)}</span><div className="admin-statuses"><span className="admin-status"><span>Pedido:</span><strong className={`admin-status__badge admin-status__badge--${statusTone(order.status)}`}>{statusLabel(order.status)}</strong></span><span className="admin-status"><span>Pago:</span><strong className={`admin-status__badge admin-status__badge--${statusTone(order.payment_status)}`}>{statusLabel(order.payment_status)}</strong></span></div><OrderStatusAction onRequest={onRequestStatusChange} order={order} />{order.customer_email ? <span>{String(order.customer_email)}</span> : null}{order.notes ? <span>{String(order.notes)}</span> : null}<div className="admin-data-row__items">{orderItems.filter((item) => item.order_id === order.id).map((item) => <div className="admin-order-item" key={String(item.id)}><ImagePlaceholder className="admin-order-item__image" imageUrl={imageByProductName.get(String(item.product_name_es))} label={String(item.product_name_es)} tone="saffron" /><div className="admin-order-item__details"><div className="admin-order-item__headline"><strong>{String(item.product_name_es)}</strong><span>×{String(item.quantity)}</span><strong>{formatAdminAmount(item.subtotal_cents)}</strong></div><div className="admin-order-item__meta">{item.size ? <span><b>Tamaño:</b> {String(item.size)}</span> : null}{item.sauce_name_es ? <span><b>Salsa:</b> {String(item.sauce_name_es)}</span> : null}</div></div></div>)}</div></div><strong>{formatAdminAmount(order.total_cents)}</strong></article>)}</div></div>;
 }
 
 function SalesSection({ payments, orders, onRequestBulkDelete, copy }: { payments: AdminRow[]; orders: AdminRow[]; onRequestBulkDelete: () => void; copy: ManagerCopy }) {
@@ -230,7 +399,22 @@ type ActionRunner = (action: (formData: FormData) => Promise<void>, formData: Fo
 
 function ProductManager({ products, categories, sauces, productSizes, productSauces, editingId, setEditingId, copy, pending, onSave }: { products: AdminRow[]; categories: AdminRow[]; sauces: AdminRow[]; productSizes: AdminRow[]; productSauces: AdminRow[]; editingId: string | null; setEditingId: (id: string | null) => void; copy: ManagerCopy; pending: boolean; onSave: ActionRunner }) {
   const editing = products.find((product) => product.id === editingId);
-  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>{copy.products}</h2><p>{products.length ? `${products.length} ${copy.products.toLowerCase()}` : copy.emptyProducts}</p></div><button className="button-primary" onClick={() => setEditingId("")} type="button">{copy.addProduct}</button></div>{editingId !== null ? <ProductForm product={editing} categories={categories} sauces={sauces} productSizes={productSizes} productSauces={productSauces} copy={copy} pending={pending} onSave={onSave} onCancel={() => setEditingId(null)} /> : null}<div className="admin-list">{products.map((product) => <article className="admin-list-row" key={String(product.id)}><div><strong>{String(product.name_es)}</strong><span>{String(product.name_ar)} · {product.available ? copy.available : ""}</span></div><div className="admin-row-actions"><button onClick={() => setEditingId(String(product.id))} type="button">{copy.editProduct}</button><form action={async (formData) => onSave(deleteProduct, formData)}><input name="id" type="hidden" value={String(product.id)} /><button onClick={(event) => { if (!window.confirm(copy.confirmDelete)) event.preventDefault(); }} type="submit">{copy.delete}</button></form></div></article>)}</div></div>;
+  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>{copy.products}</h2><p>{products.length ? `${products.length} ${copy.products.toLowerCase()}` : copy.emptyProducts}</p></div><button className="button-primary" onClick={() => setEditingId("")} type="button">{copy.addProduct}</button></div>{editingId !== null ? <ProductEditorModal product={editing} categories={categories} sauces={sauces} productSizes={productSizes} productSauces={productSauces} copy={copy} pending={pending} onSave={onSave} onClose={() => setEditingId(null)} /> : null}<div className="admin-list">{products.map((product) => <article className="admin-list-row" key={String(product.id)}><div><strong>{String(product.name_es)}</strong><span>{String(product.name_ar)} · {product.available ? copy.available : ""}</span></div><div className="admin-row-actions"><button onClick={() => setEditingId(String(product.id))} type="button">{copy.editProduct}</button><form action={async (formData) => onSave(deleteProduct, formData)}><input name="id" type="hidden" value={String(product.id)} /><button onClick={(event) => { if (!window.confirm(copy.confirmDelete)) event.preventDefault(); }} type="submit">{copy.delete}</button></form></div></article>)}</div></div>;
+}
+
+function ProductEditorModal({ product, categories, sauces, productSizes, productSauces, copy, pending, onSave, onClose }: { product?: AdminRow; categories: AdminRow[]; sauces: AdminRow[]; productSizes: AdminRow[]; productSauces: AdminRow[]; copy: ManagerCopy; pending: boolean; onSave: ActionRunner; onClose: () => void }) {
+  const modalRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    modalRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !pending) onClose();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, pending]);
+
+  return <div className="admin-modal-backdrop admin-product-modal-backdrop" onClick={() => { if (!pending) onClose(); }} role="presentation"><section aria-labelledby="product-editor-title" aria-modal="true" className="admin-modal admin-product-modal" onClick={(event) => event.stopPropagation()} ref={modalRef} role="dialog" tabIndex={-1}><div className="admin-product-modal__header"><h2 id="product-editor-title">{product ? copy.editProduct : copy.addProduct}</h2><button aria-label="Cerrar editor de producto" className="admin-product-modal__close" disabled={pending} onClick={onClose} type="button">×</button></div><ProductForm product={product} categories={categories} sauces={sauces} productSizes={productSizes} productSauces={productSauces} copy={copy} pending={pending} onSave={onSave} onCancel={onClose} /></section></div>;
 }
 
 function ProductForm({ product, categories, sauces = [], productSizes = [], productSauces = [], copy, pending, onSave, onCancel }: { product?: AdminRow; categories: AdminRow[]; sauces?: AdminRow[]; productSizes?: AdminRow[]; productSauces?: AdminRow[]; copy: ManagerCopy; pending: boolean; onSave: ActionRunner; onCancel: () => void }) {

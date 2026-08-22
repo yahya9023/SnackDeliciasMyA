@@ -2,6 +2,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
+import { sendAdminNewOrderPushNotification } from "./lib/push";
 import { buildWhatsAppLink } from "./lib/whatsapp";
 
 const ORDER_FORM_CART = "cart";
@@ -344,6 +345,13 @@ export async function createWebsiteOrder(formData: FormData) {
     await client.from("orders").update({ payment_status: "pending" }).eq("id", orderData.id);
     throw new Error("PAYMENT_SETUP_FAILED");
   }
+
+  await sendAdminNewOrderPushNotification({
+    orderReference: orderData.order_reference,
+    customerName,
+    totalCents,
+    paymentStatus: "pending",
+  });
 
   return {
     success: true,
