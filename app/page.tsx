@@ -6,11 +6,49 @@ import { HomeHeader } from "./components/home/HomeHeader";
 import { ImagePlaceholder } from "./components/home/ImagePlaceholder";
 import { ProductCard } from "./components/home/ProductCard";
 import { useLanguage } from "./components/i18n/LanguageProvider";
+import { createSupabaseBrowserClient } from "./lib/supabase/client";
 import { MenuSection } from "./components/menu/MenuSection";
 import { Button } from "./components/ui/Button";
+import { useEffect, useState } from "react";
+import { menuProducts } from "./data/menu-data";
 
 export default function Home() {
   const { copy } = useLanguage();
+  const [homepageImages, setHomepageImages] = useState<Record<number, string>>({});
+  const [favoriteImages, setFavoriteImages] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    void createSupabaseBrowserClient()
+      .from("homepage_images")
+      .select("slot, image_url")
+      .order("slot")
+      .then(({ data }: { data: Array<{ slot: number | null; image_url: string | null }> | null }) => {
+        if (!active) return;
+        const nextImages: Record<number, string> = {};
+        for (const image of data ?? []) {
+          if (typeof image.slot === "number" && typeof image.image_url === "string" && image.image_url) nextImages[image.slot] = image.image_url;
+        }
+        setHomepageImages(nextImages);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void createSupabaseBrowserClient()
+      .from("products")
+      .select("slug, image_url")
+      .then(({ data }: { data: Array<{ slug: string | null; image_url: string | null }> | null }) => {
+        if (!active) return;
+        const imagesBySlug: Record<string, string> = {};
+        for (const product of data ?? []) {
+          if (product.slug && product.image_url) imagesBySlug[product.slug] = product.image_url;
+        }
+        setFavoriteImages(imagesBySlug);
+      });
+    return () => { active = false; };
+  }, []);
 
   return (
     <main>
@@ -28,7 +66,7 @@ export default function Home() {
             </div>
           </div>
           <div className="hero-section__visual">
-            <ImagePlaceholder label={copy.hero.placeholder} tone="terracotta" />
+            <ImagePlaceholder imageUrl={homepageImages[1]} label={copy.hero.placeholder} tone="terracotta" />
             <span className="hero-section__note">{copy.hero.note}</span>
             <span className="hero-section__badge">M<br /><small>MyA</small></span>
           </div>
@@ -51,7 +89,7 @@ export default function Home() {
           </div>
           <div className="product-grid">
             {copy.favorites.items.map((product) => (
-              <ProductCard key={product.label} {...product} placeholder={copy.favorites.placeholder} action={copy.favorites.add} />
+              <ProductCard key={product.label} {...product} imageUrl={favoriteImages[menuProducts.find((menuProduct) => menuProduct.name.es === product.title)?.id ?? ""]} placeholder={copy.favorites.placeholder} action={copy.favorites.add} />
             ))}
           </div>
         </div>
@@ -59,8 +97,8 @@ export default function Home() {
 
       <section className="section-spacing" id="about">
         <div className="page-container feature-stack">
-          <FeaturePanel {...copy.moroccan} id="moroccan" variant="moroccan" />
-          <FeaturePanel {...copy.fastFood} id="fast-food" variant="fast" />
+          <FeaturePanel {...copy.moroccan} id="moroccan" imageUrl={homepageImages[2]} variant="moroccan" />
+          <FeaturePanel {...copy.fastFood} id="fast-food" imageUrl={homepageImages[3]} variant="fast" />
         </div>
       </section>
 

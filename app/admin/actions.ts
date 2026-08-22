@@ -106,11 +106,58 @@ async function removeStoredImage(supabase: Awaited<ReturnType<typeof createSupab
   if (error) console.error("Product image cleanup failed", error);
 }
 
+function homepageImageStoragePath(value: string | null) {
+  if (!value || !value.startsWith("homepage/")) return null;
+  return value;
+}
+
+async function removeHomepageImage(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, storagePath: string | null) {
+  const path = homepageImageStoragePath(storagePath);
+  if (!path) return;
+  const { error } = await supabase.storage.from("homepage-images").remove([path]);
+  if (error) console.error("Homepage image cleanup failed", error);
+}
+
 export async function signOutAdmin() {
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   revalidatePath("/admin", "layout");
   redirect("/admin/login");
+}
+
+export async function saveHomepageImage(formData: FormData) {
+  const supabase = await requireAdminClient();
+  const slot = Number(formData.get("slot"));
+  const image = getImageFile(formData);
+  if (![1, 2, 3].includes(slot) || !image) throw new Error("Invalid homepage image");
+
+  const { data: current, error: currentError } = await supabase.from("homepage_images").select("storage_path").eq("slot", slot).maybeSingle();
+  if (currentError) throw new Error("Could not load homepage image");
+  const storagePath = `homepage/slot-${slot}/${randomUUID()}.${image.extension}`;
+  const { error: uploadError } = await supabase.storage.from("homepage-images").upload(storagePath, image.file, { contentType: image.file.type, upsert: false });
+  if (uploadError) throw new Error("Could not upload homepage image");
+  const { data: publicUrlData } = supabase.storage.from("homepage-images").getPublicUrl(storagePath);
+  const { error: saveError } = await supabase.from("homepage_images").upsert({ slot, image_url: publicUrlData.publicUrl, storage_path: storagePath }, { onConflict: "slot" });
+  if (saveError) {
+    await removeHomepageImage(supabase, storagePath);
+    throw new Error("Could not save homepage image");
+  }
+  await removeHomepageImage(supabase, current?.storage_path ?? null);
+  revalidatePath("/admin");
+  revalidatePath("/");
+}
+
+export async function deleteHomepageImage(formData: FormData) {
+  const supabase = await requireAdminClient();
+  const slot = Number(formData.get("slot"));
+  if (![1, 2, 3].includes(slot)) throw new Error("Invalid homepage image");
+  const { data: current, error: lookupError } = await supabase.from("homepage_images").select("storage_path").eq("slot", slot).maybeSingle();
+  if (lookupError) throw new Error("Could not load homepage image");
+  const { error } = await supabase.from("homepage_images").delete().eq("slot", slot);
+  if (error) throw new Error("Could not delete homepage image");
+  await removeHomepageImage(supabase, current?.storage_path ?? null);
+  revalidatePath("/admin");
+  revalidatePath("/");
 }
 
 export async function clearWhatsAppAnalytics() {

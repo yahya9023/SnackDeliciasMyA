@@ -5,14 +5,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "../i18n/LanguageProvider";
-import { clearWhatsAppAnalytics, deleteCategory, deleteProduct, saveCategory, saveProduct, signOutAdmin } from "../../admin/actions";
+import { ImagePlaceholder } from "../home/ImagePlaceholder";
+import { clearWhatsAppAnalytics, deleteCategory, deleteHomepageImage, deleteProduct, saveCategory, saveHomepageImage, saveProduct, signOutAdmin } from "../../admin/actions";
 
 type AdminRow = Record<string, string | number | boolean | null>;
 
-type AdminDashboardProps = { admin: AdminRow; products: AdminRow[]; categories: AdminRow[]; orders: AdminRow[]; orderItems: AdminRow[]; payments: AdminRow[]; whatsappAnalytics: WhatsAppAnalyticsRow[]; whatsappRecent: WhatsAppRecentRow[]; error: string };
+type AdminDashboardProps = { admin: AdminRow; products: AdminRow[]; categories: AdminRow[]; orders: AdminRow[]; orderItems: AdminRow[]; payments: AdminRow[]; whatsappAnalytics: WhatsAppAnalyticsRow[]; whatsappRecent: WhatsAppRecentRow[]; homepageImages: AdminRow[]; error: string };
 type WhatsAppAnalyticsRow = { productId: string; productName: string; clickCount: number; lastClickedAt: string };
 type WhatsAppRecentRow = { productId: string; productName: string; clickedAt: string };
-type AdminSection = "products" | "categories" | "orders" | "sales" | "whatsapp";
+type AdminSection = "products" | "categories" | "orders" | "sales" | "whatsapp" | "homepage-images";
 
 const sectionQueryValues: Record<AdminSection, string> = {
   products: "productos",
@@ -20,6 +21,7 @@ const sectionQueryValues: Record<AdminSection, string> = {
   orders: "pedidos",
   sales: "ventas",
   whatsapp: "whatsapp",
+  "homepage-images": "homepage-images",
 };
 
 function sectionFromQuery(value: string | null): AdminSection {
@@ -27,7 +29,7 @@ function sectionFromQuery(value: string | null): AdminSection {
   return section ?? "products";
 }
 
-export function AdminDashboard({ admin, products, categories, orders, orderItems, payments, whatsappAnalytics, whatsappRecent, error }: AdminDashboardProps) {
+export function AdminDashboard({ admin, products, categories, orders, orderItems, payments, whatsappAnalytics, whatsappRecent, homepageImages, error }: AdminDashboardProps) {
   const { copy } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -80,12 +82,12 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
       <aside className="admin-sidebar">
         <Link className="brand-mark" href="/"><span className="brand-mark__dot" aria-hidden="true" /><span>Snack <b>Delicias</b> MyA</span></Link>
         <nav aria-label={copy.admin.dashboard}>
-          {([["products", copy.admin.products], ["categories", copy.admin.categories], ["orders", copy.admin.orders], ["sales", copy.admin.sales], ["whatsapp", "WhatsApp"]] as const).map(([id, label]) => <button className={section === id ? "admin-nav-button admin-nav-button--active" : "admin-nav-button"} key={id} onClick={() => navigateToSection(id)} type="button">{label}</button>)}
+          {([["products", copy.admin.products], ["categories", copy.admin.categories], ["orders", copy.admin.orders], ["sales", copy.admin.sales], ["whatsapp", "WhatsApp"], ["homepage-images", "Fotos del inicio"]] as const).map(([id, label]) => <button className={section === id ? "admin-nav-button admin-nav-button--active" : "admin-nav-button"} key={id} onClick={() => navigateToSection(id)} type="button">{label}</button>)}
         </nav>
         <form action={signOutAdmin}><button className="admin-logout" type="submit">{copy.admin.logout}</button></form>
       </aside>
       <section className="admin-content">
-        <header className="admin-header"><div><p className="eyebrow">{copy.admin.dashboard}</p><h1>{section === "products" ? copy.admin.products : section === "categories" ? copy.admin.categories : section === "orders" ? copy.admin.orders : section === "sales" ? copy.admin.sales : "WhatsApp"}</h1></div><div className="admin-user"><strong>{String(admin.display_name || admin.email)}</strong><span>{String(admin.role)}</span></div></header>
+        <header className="admin-header"><div><p className="eyebrow">{copy.admin.dashboard}</p><h1>{section === "products" ? copy.admin.products : section === "categories" ? copy.admin.categories : section === "orders" ? copy.admin.orders : section === "sales" ? copy.admin.sales : section === "whatsapp" ? "WhatsApp" : "Fotos del inicio"}</h1></div><div className="admin-user"><strong>{String(admin.display_name || admin.email)}</strong><span>{String(admin.role)}</span></div></header>
         {error || actionError ? <p className="admin-error" role="alert">{actionError || error}</p> : null}
         {successMessage ? <p className="admin-success" role="status">{successMessage}</p> : null}
         {section === "products" ? <ProductManager products={products} categories={categories} editingId={productId} setEditingId={setProductId} copy={copy.admin} pending={isPending} onSave={runAction} /> : null}
@@ -93,6 +95,7 @@ export function AdminDashboard({ admin, products, categories, orders, orderItems
         {section === "orders" ? <OrdersSection orders={orders} orderItems={orderItems} copy={copy.admin} /> : null}
         {section === "sales" ? <SalesSection payments={payments} orders={orders} copy={copy.admin} /> : null}
         {section === "whatsapp" ? <WhatsAppSection analytics={whatsappAnalytics} recent={whatsappRecent} onClear={() => setIsClearDialogOpen(true)} /> : null}
+        {section === "homepage-images" ? <HomepageImagesSection images={homepageImages} pending={isPending} onSave={runAction} /> : null}
         {isClearDialogOpen ? <div className="admin-modal-backdrop" role="presentation"><section aria-labelledby="clear-whatsapp-title" aria-modal="true" className="admin-modal" role="dialog"><h2 id="clear-whatsapp-title">¿Eliminar historial de WhatsApp?</h2><p>Esta acción eliminará permanentemente todos los clicks registrados de WhatsApp. Los productos, pedidos y pagos no se verán afectados.</p><div className="admin-modal-actions"><button className="button-secondary" disabled={isClearingAnalytics} onClick={() => setIsClearDialogOpen(false)} type="button">Cancelar</button><button className="button-danger" disabled={isClearingAnalytics} onClick={clearAnalytics} type="button">{isClearingAnalytics ? "Eliminando..." : "Eliminar historial"}</button></div></section></div> : null}
       </section>
     </main>
@@ -140,6 +143,15 @@ function WhatsAppSection({ analytics, recent, onClear }: { analytics: WhatsAppAn
   const totalClicks = analytics.reduce((total, product) => total + product.clickCount, 0);
   const mostClicked = analytics[0];
   return <div className="admin-manager"><div className="admin-section-heading"><div><h2>WhatsApp</h2><p>{totalClicks} clicks · {analytics.length} productos{mostClicked ? ` · Más solicitado: ${mostClicked.productName}` : ""}</p></div><button className="button-danger" disabled={totalClicks === 0} onClick={onClear} type="button">Eliminar historial</button></div>{analytics.length ? <div className="admin-data-list">{analytics.map((product) => <article className="admin-data-row" key={product.productId}><div><strong>{product.productName}</strong><span>{product.clickCount} {product.clickCount === 1 ? "click" : "clicks"}</span><span>Último click: {formatAdminDate(product.lastClickedAt)}</span></div></article>)}</div> : <div className="admin-placeholder"><p>No hay clicks de WhatsApp registrados.</p></div>}{recent.length ? <div className="admin-data-list admin-data-list--recent"><h3>Clicks recientes</h3>{recent.map((click, index) => <article className="admin-data-row" key={`${click.productId}-${click.clickedAt}-${index}`}><div><strong>{click.productName}</strong><span>{formatAdminDate(click.clickedAt)}</span></div></article>)}</div> : null}</div>;
+}
+
+function HomepageImagesSection({ images, pending, onSave }: { images: AdminRow[]; pending: boolean; onSave: ActionRunner }) {
+  const imagesBySlot = new Map(images.map((image) => [Number(image.slot), image]));
+  return <div className="admin-manager"><div className="admin-section-heading"><div><h2>Fotos del inicio</h2><p>Gestiona las tres imágenes principales de la página.</p></div></div><div className="homepage-image-list">{[1, 2, 3].map((slot) => <HomepageImageSlot key={slot} image={imagesBySlot.get(slot)} slot={slot} pending={pending} onSave={onSave} />)}</div></div>;
+}
+
+function HomepageImageSlot({ image, slot, pending, onSave }: { image?: AdminRow; slot: number; pending: boolean; onSave: ActionRunner }) {
+  return <article className="homepage-image-slot"><div className="homepage-image-slot__preview">{image?.image_url ? <img alt={`Imagen de inicio ${slot}`} src={String(image.image_url)} /> : <ImagePlaceholder label="Sin imagen" tone="terracotta" />}</div><div className="homepage-image-slot__content"><strong>Imagen {slot}</strong>{image?.image_url ? <div className="admin-row-actions"><label className="button-primary">{pending ? "Subiendo..." : "Editar"}<input accept="image/jpeg,image/png,image/webp" disabled={pending} hidden onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const data = new FormData(); data.set("slot", String(slot)); data.set("image_file", file); onSave(saveHomepageImage, data); }} type="file" /></label><button disabled={pending} onClick={() => { if (window.confirm("¿Eliminar esta imagen?")) { const data = new FormData(); data.set("slot", String(slot)); onSave(deleteHomepageImage, data); } }} type="button">Eliminar</button></div> : <label className="button-primary">{pending ? "Subiendo..." : "Añadir foto"}<input accept="image/jpeg,image/png,image/webp" disabled={pending} hidden onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const data = new FormData(); data.set("slot", String(slot)); data.set("image_file", file); onSave(saveHomepageImage, data); }} type="file" /></label>}</div></article>;
 }
 
 type ManagerCopy = Record<string, string>;

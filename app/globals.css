@@ -232,6 +232,7 @@ button:focus-visible {
   .image-placeholder::after { border: 1px solid rgb(255 253 249 / 30%); border-radius: 50%; content: ""; height: 12rem; position: absolute; right: -3rem; top: -3rem; width: 12rem; }
   .image-placeholder__caption { font-size: 0.68rem; font-weight: 600; line-height: 1.4; max-width: 12rem; }
   .image-placeholder__mark { bottom: 0.75rem; font-family: Georgia, serif; font-size: 4.5rem; font-weight: 700; line-height: 0.7; opacity: 0.16; position: absolute; right: 1rem; }
+  .image-placeholder[src] { display: block; height: 100%; object-fit: cover; object-position: center; padding: 0; width: 100%; }
   .image-placeholder--saffron { background-color: #bf8b31; }
   .image-placeholder--olive { background-color: #66704a; }
   .image-placeholder--charcoal { background-color: #38312c; }
@@ -261,6 +262,7 @@ button:focus-visible {
   .product-grid { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .product-card { background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; overflow: hidden; }
   .product-card__image { border-radius: 0; min-height: 9.5rem; }
+  .product-card__image[src] { display: block; height: 9.5rem; object-fit: cover; object-position: center; padding: 0; width: 100%; }
   .product-card__body { padding: 1rem; }
   .product-card h3 { font-size: 1rem; margin-top: 1rem; }
   .product-card .text-link { margin-top: 1.1rem; }
@@ -467,6 +469,12 @@ button:focus-visible {
   .admin-modal-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; justify-content: flex-end; margin-top: 1.25rem; }
   .admin-editor { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 0.8rem; margin-top: 1.25rem; padding: 1rem; }
   .admin-editor-actions { display: flex; gap: 0.65rem; }
+  .homepage-image-list { display: grid; gap: 1rem; margin-top: 1.25rem; }
+  .homepage-image-slot { align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 0.8rem; display: flex; gap: 1rem; padding: 1rem; }
+  .homepage-image-slot__preview { flex: 0 0 12rem; height: 8rem; overflow: hidden; }
+  .homepage-image-slot__preview img, .homepage-image-slot__preview .image-placeholder { display: block; height: 100%; min-height: 0; object-fit: cover; padding: 0; width: 100%; }
+  .homepage-image-slot__content { align-items: center; display: flex; flex: 1; gap: 1rem; justify-content: space-between; }
+  .homepage-image-slot__content label { margin: 0; }
   .admin-checkbox { align-items: center; display: flex !important; grid-template-columns: auto 1fr; }
   .admin-checkbox input { min-height: auto; width: auto; }
   .admin-placeholder { background: var(--surface); border: 1px dashed var(--border); border-radius: 0.8rem; margin-top: 2rem; padding: 3rem 1.5rem; }

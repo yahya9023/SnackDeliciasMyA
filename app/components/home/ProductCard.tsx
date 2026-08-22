@@ -7,12 +7,13 @@ type ProductCardProps = {
   category: string;
   placeholder: string;
   action: string;
+  imageUrl?: string;
 };
 
-export function ProductCard({ label, title, description, category, placeholder, action }: ProductCardProps) {
+export function ProductCard({ label, title, description, category, placeholder, action, imageUrl }: ProductCardProps) {
   return (
     <article className="product-card">
-      <ImagePlaceholder className="product-card__image" label={placeholder} tone="saffron" />
+      <ImagePlaceholder className="product-card__image" imageUrl={imageUrl} label={placeholder} tone="saffron" />
       <div className="product-card__body">
         <div className="flex items-center justify-between gap-3">
           <span className="eyebrow">{category}</span>

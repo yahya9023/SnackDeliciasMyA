@@ -13,6 +13,7 @@ export default async function AdminPage() {
     { data: payments, error: paymentsError },
     { data: whatsappClicks, error: whatsappClicksError },
     { data: recentWhatsappClicks, error: recentWhatsappClicksError },
+    { data: homepageImages, error: homepageImagesError },
   ] = await Promise.all([
     supabase.from("products").select("id, category_id, slug, name_es, name_ar, description_es, description_ar, price_cents, image_url, available, featured, sort_order, created_at, updated_at").order("sort_order"),
     supabase.from("categories").select("id, name_es, name_ar, description_es, description_ar, slug, sort_order, created_at, updated_at").order("sort_order"),
@@ -21,6 +22,7 @@ export default async function AdminPage() {
     supabase.from("payments").select("id, order_id, status, amount_cents, provider, created_at, updated_at").order("created_at", { ascending: false }),
     supabase.from("product_whatsapp_clicks").select("id, product_id, created_at").order("created_at", { ascending: false }),
     supabase.from("product_whatsapp_clicks").select("id, product_id, created_at").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(5),
+    supabase.from("homepage_images").select("id, slot, image_url, storage_path, created_at, updated_at").order("slot"),
   ]);
 
   const productNames = new Map((products ?? []).map((product) => [String(product.id), String(product.name_es)]));
@@ -34,5 +36,5 @@ export default async function AdminPage() {
   const whatsappAnalytics = [...whatsappSummary.values()].sort((left, right) => right.clickCount - left.clickCount);
   const whatsappRecent = (recentWhatsappClicks ?? []).map((click) => ({ productId: String(click.product_id), productName: productNames.get(String(click.product_id)) ?? "Producto eliminado", clickedAt: String(click.created_at) }));
 
-  return <AdminDashboard admin={admin} products={products ?? []} categories={categories ?? []} orders={orders ?? []} orderItems={orderItems ?? []} payments={payments ?? []} whatsappAnalytics={whatsappAnalytics} whatsappRecent={whatsappRecent} error={productsError?.message ?? categoriesError?.message ?? ordersError?.message ?? orderItemsError?.message ?? paymentsError?.message ?? whatsappClicksError?.message ?? recentWhatsappClicksError?.message ?? ""} />;
+  return <AdminDashboard admin={admin} products={products ?? []} categories={categories ?? []} orders={orders ?? []} orderItems={orderItems ?? []} payments={payments ?? []} whatsappAnalytics={whatsappAnalytics} whatsappRecent={whatsappRecent} homepageImages={homepageImages ?? []} error={productsError?.message ?? categoriesError?.message ?? ordersError?.message ?? orderItemsError?.message ?? paymentsError?.message ?? whatsappClicksError?.message ?? recentWhatsappClicksError?.message ?? homepageImagesError?.message ?? ""} />;
 }

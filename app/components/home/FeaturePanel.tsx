@@ -11,9 +11,10 @@ type FeaturePanelProps = {
   variant: "moroccan" | "fast";
   stamp?: string;
   tags?: readonly string[];
+  imageUrl?: string | null;
 };
 
-export function FeaturePanel({ id, kicker, title, description, action, placeholder, variant, stamp, tags }: FeaturePanelProps) {
+export function FeaturePanel({ id, kicker, title, description, action, placeholder, variant, stamp, tags, imageUrl }: FeaturePanelProps) {
   return (
     <section className={`feature-panel feature-panel--${variant}`} id={id}>
       <div className="feature-panel__copy">
@@ -24,7 +25,7 @@ export function FeaturePanel({ id, kicker, title, description, action, placehold
         <Button href="#menu" variant={variant === "moroccan" ? "primary" : "secondary"}>{action}</Button>
       </div>
       <div className="feature-panel__visual">
-        <ImagePlaceholder label={placeholder} tone={variant === "moroccan" ? "terracotta" : "charcoal"} />
+        <ImagePlaceholder imageUrl={imageUrl} label={placeholder} tone={variant === "moroccan" ? "terracotta" : "charcoal"} />
         {stamp ? <span className="feature-panel__stamp">{stamp}</span> : null}
       </div>
     </section>
