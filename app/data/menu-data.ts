@@ -14,6 +14,7 @@ export type MenuProduct = {
   category: MenuCategoryId;
   price?: number;
   image?: string;
+  imageUrl?: string;
   available?: boolean;
   featured: boolean;
 };

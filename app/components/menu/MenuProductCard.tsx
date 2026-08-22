@@ -48,7 +48,7 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
 
   return (
     <article className={`menu-product-card ${product.available === false ? "menu-product-card--unavailable" : ""}`}>
-      <ImagePlaceholder className="menu-product-card__image" label={product.image ?? imagePlaceholder} tone="saffron" />
+      {product.imageUrl ? <img alt={name} className="menu-product-card__image" src={product.imageUrl} /> : <ImagePlaceholder className="menu-product-card__image" label={product.image ?? imagePlaceholder} tone="saffron" />}
       <div className="menu-product-card__body">
         <div className="menu-product-card__meta">
           <span>{product.featured ? featuredLabel : ""}</span>

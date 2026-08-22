@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { menuCategories, menuProducts, type MenuCategoryId } from "../../data/menu-data";
+import { menuCategories, menuProducts, type MenuCategoryId, type MenuProduct } from "../../data/menu-data";
 import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import { useCart } from "../cart/CartContext";
 import { useLanguage } from "../i18n/LanguageProvider";
@@ -11,24 +11,44 @@ export function MenuSection() {
   const { locale, copy } = useLanguage();
   const { migrateProductIds } = useCart();
   const [selectedCategory, setSelectedCategory] = useState<MenuCategoryId | "all">("all");
-  const [liveProducts, setLiveProducts] = useState<Record<string, { id: string; available: boolean }>>({});
+  const [storefrontProducts, setStorefrontProducts] = useState<MenuProduct[]>([]);
 
   useEffect(() => {
     let active = true;
     const loadProducts = async () => {
-      const { data, error } = await createSupabaseBrowserClient()
-        .from("products")
-        .select("id, slug, available");
-      if (error || !active) return;
+      const client = createSupabaseBrowserClient();
+      const [{ data: products, error: productsError }, { data: categories, error: categoriesError }] = await Promise.all([
+        client.from("products").select("id, category_id, slug, name_es, name_ar, description_es, description_ar, price_cents, image_url, available, featured, sort_order"),
+        client.from("categories").select("id, slug"),
+      ]);
+      if (productsError || categoriesError || !active) return;
 
-      const nextProducts: Record<string, { id: string; available: boolean }> = {};
+      const categorySlugById = new Map<string, string>((categories ?? []).map((category: { id: string; slug: string }) => [category.id, category.slug]));
+      const staticProductsBySlug = new Map(menuProducts.map((product) => [product.id, product]));
+      const nextProducts: MenuProduct[] = [];
       const slugToId: Record<string, string> = {};
-      for (const product of data ?? []) {
-        if (typeof product.slug !== "string" || typeof product.id !== "string") continue;
-        nextProducts[product.slug] = { id: product.id, available: product.available === true };
+      for (const product of products ?? []) {
+        if (typeof product.slug !== "string" || typeof product.id !== "string" || typeof product.name_es !== "string" || typeof product.name_ar !== "string") continue;
+        const staticProduct = staticProductsBySlug.get(product.slug);
+        const categorySlug = typeof product.category_id === "string" ? categorySlugById.get(product.category_id) : undefined;
+        const category = staticProduct?.category ?? databaseCategoryToMenuCategory(categorySlug);
+        if (!category) continue;
+
+        nextProducts.push({
+          id: product.slug,
+          databaseId: product.id,
+          name: staticProduct?.name ?? { es: product.name_es, ar: product.name_ar },
+          description: staticProduct?.description ?? { es: product.description_es ?? "", ar: product.description_ar ?? "" },
+          category,
+          price: staticProduct?.price ?? product.price_cents ?? undefined,
+          image: staticProduct?.image,
+          imageUrl: product.image_url ?? undefined,
+          available: product.available === true,
+          featured: staticProduct?.featured ?? product.featured === true,
+        });
         slugToId[product.slug] = product.id;
       }
-      setLiveProducts(nextProducts);
+      setStorefrontProducts(nextProducts);
       migrateProductIds(slugToId);
     };
     void loadProducts();
@@ -38,12 +58,6 @@ export function MenuSection() {
   }, [migrateProductIds]);
 
   const visibleCategories = selectedCategory === "all" ? menuCategories : menuCategories.filter((category) => category.id === selectedCategory);
-  const storefrontProducts = menuProducts.map((product) => ({
-    ...product,
-    databaseId: liveProducts[product.id]?.id,
-    available: product.available !== false && (liveProducts[product.id]?.available ?? false),
-  }));
-
   return (
     <section className="menu-section section-spacing" id="menu">
       <div className="page-container">
@@ -68,4 +82,13 @@ export function MenuSection() {
       </div>
     </section>
   );
+}
+
+function databaseCategoryToMenuCategory(slug: string | undefined): MenuCategoryId | undefined {
+  if (slug === "hamburguesas") return "burgers";
+  if (slug === "pizzas") return "pizza";
+  if (slug === "postres") return "sweets";
+  if (slug === "bebidas") return "drinks";
+  if (slug === "snacks" || slug === "bocadillos") return "tacos";
+  return undefined;
 }

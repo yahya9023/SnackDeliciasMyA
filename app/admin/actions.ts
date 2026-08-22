@@ -56,6 +56,18 @@ function validSlug(value: string) {
   return value;
 }
 
+function generateSlugFromText(value: string) {
+  const slug = value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+
+  return slug || "producto";
+}
+
 async function ensureCategoryExists(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, categoryId: string) {
   const { data, error } = await supabase.from("categories").select("id").eq("id", categoryId).maybeSingle();
   if (error) {
@@ -106,14 +118,19 @@ export async function saveProduct(formData: FormData) {
   const id = optionalText(formData, "id");
   const image = getImageFile(formData);
   const removeImage = formData.get("remove_image") === "on";
+  const suppliedSlug = optionalText(formData, "slug");
+  let generatedSlug = validSlug(generateSlugFromText(requiredText(formData, "name_es")));
   let previousImageUrl: string | null = null;
   if (id) {
-    const { data, error } = await supabase.from("products").select("image_url").eq("id", id).maybeSingle();
+    const { data, error } = await supabase.from("products").select("image_url, slug").eq("id", id).maybeSingle();
     if (error) {
       console.error("Product image lookup failed", error);
       throw new Error("Could not load product image");
     }
     previousImageUrl = data?.image_url ?? null;
+    if (!suppliedSlug && data?.slug) {
+      generatedSlug = data.slug;
+    }
   }
   const payload = {
     category_id: requiredText(formData, "category_id"),
@@ -121,6 +138,7 @@ export async function saveProduct(formData: FormData) {
     name_ar: requiredText(formData, "name_ar"),
     description_es: requiredText(formData, "description_es"),
     description_ar: requiredText(formData, "description_ar"),
+    slug: validSlug(suppliedSlug ?? generatedSlug),
     price_cents: eurosToCents(formData),
     image_url: previousImageUrl,
     available: formData.get("available") === "on",
