@@ -7,7 +7,7 @@ import type { Locale } from "../../i18n/translations";
 import type { MenuProduct, ProductSize } from "../../data/menu-data";
 import { useCart } from "../cart/CartContext";
 import { trackProductWhatsAppClick } from "../../actions";
-import { buildWhatsAppLink } from "../../lib/whatsapp";
+import { buildWhatsAppLink, getWhatsAppDiagnostics } from "../../lib/whatsapp";
 
 type MenuProductCardProps = {
   product: MenuProduct;
@@ -41,8 +41,37 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
       return;
     }
 
+    const diagnostics = getWhatsAppDiagnostics();
     const targetUrl = buildWhatsAppLink(name);
-    if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
+    const clickDebug = { ...diagnostics, clickHandlerExecuted: true };
+
+    if (process.env.NODE_ENV !== "production") {
+      console.info("[WhatsApp debug] click started", clickDebug);
+    }
+
+    if (targetUrl) {
+      try {
+        const popup = window.open(targetUrl, "_blank", "noopener,noreferrer");
+        const popupBlocked = !popup;
+
+        if (process.env.NODE_ENV !== "production") {
+          console.info("[WhatsApp debug] window.open result", { ...clickDebug, popupBlocked });
+        }
+
+        if (popupBlocked) {
+          window.location.href = targetUrl;
+        }
+      } catch {
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("[WhatsApp debug] window.open threw", { ...clickDebug, popupBlocked: true, error: "window.open_exception" });
+        }
+
+        window.location.href = targetUrl;
+      }
+    } else if (process.env.NODE_ENV !== "production") {
+      console.warn("[WhatsApp debug] missing/invalid production env", clickDebug);
+    }
+
     setIsTrackingWhatsApp(true);
     void trackProductWhatsAppClick(product.databaseId)
       .catch(() => undefined)
@@ -52,7 +81,19 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
   return (
     <article className={`menu-product-card ${product.available === false ? "menu-product-card--unavailable" : ""}`}>
       <div className="menu-product-card__image">
-        {product.imageUrl ? <img alt={name} className="menu-product-card__image-content" src={product.imageUrl} /> : <ImagePlaceholder className="menu-product-card__image-placeholder" label={product.image ?? imagePlaceholder} tone="saffron" />}
+        {product.imageUrl ? (
+          <img
+            alt={name}
+            className="menu-product-card__image-content"
+            decoding="async"
+            height={700}
+            loading="lazy"
+            src={product.imageUrl}
+            width={900}
+          />
+        ) : (
+          <ImagePlaceholder className="menu-product-card__image-placeholder" imageUrl={undefined} label={product.image ?? imagePlaceholder} loading="lazy" tone="saffron" width={900} height={700} />
+        )}
       </div>
       <div className="menu-product-card__body">
         <div className="menu-product-card__meta">

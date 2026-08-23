@@ -25,7 +25,16 @@ export function FeaturePanel({ id, kicker, title, description, action, placehold
         <Button href="#menu" variant={variant === "moroccan" ? "primary" : "secondary"}>{action}</Button>
       </div>
       <div className="feature-panel__visual">
-        <ImagePlaceholder imageUrl={imageUrl} label={placeholder} tone={variant === "moroccan" ? "terracotta" : "charcoal"} />
+        <ImagePlaceholder
+          decoding="async"
+          fetchPriority={variant === "moroccan" ? "high" : "auto"}
+          height={840}
+          imageUrl={imageUrl}
+          label={placeholder}
+          loading={variant === "moroccan" ? "eager" : "lazy"}
+          tone={variant === "moroccan" ? "terracotta" : "charcoal"}
+          width={1200}
+        />
         {stamp ? <span className="feature-panel__stamp">{stamp}</span> : null}
       </div>
     </section>

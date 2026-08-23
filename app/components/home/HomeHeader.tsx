@@ -23,9 +23,12 @@ export function HomeHeader() {
     { href: "#contact", label: copy.navigation.contact },
   ];
 
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
   useEffect(() => {
     const handleScroll = () => {
       setIsSticky(window.scrollY > 12);
+      setShowBackToTop(window.scrollY > 240);
     };
 
     handleScroll();
@@ -52,18 +55,6 @@ export function HomeHeader() {
       document.removeEventListener("pointerdown", handlePointerDown);
     };
   }, [isOpen]);
-
-  const [showBackToTop, setShowBackToTop] = useState(false);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setShowBackToTop(window.scrollY > 240);
-    };
-
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
 
   return (
     <>

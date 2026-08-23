@@ -67,7 +67,16 @@ export default function Home() {
             </div>
           </div>
           <div className="hero-section__visual">
-            <ImagePlaceholder imageUrl={homepageImages[1]} label={copy.hero.placeholder} tone="terracotta" />
+            <ImagePlaceholder
+              decoding="async"
+              fetchPriority="high"
+              height={900}
+              imageUrl={homepageImages[1]}
+              label={copy.hero.placeholder}
+              loading="eager"
+              tone="terracotta"
+              width={1200}
+            />
             <span className="hero-section__note">{copy.hero.note}</span>
             <span className="hero-section__badge">M<br /><small>MyA</small></span>
           </div>

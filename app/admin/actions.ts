@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import sharp from "sharp";
 import { createSupabaseServerClient } from "../lib/supabase/server";
 import { getActiveAdmin } from "../lib/supabase/auth";
 
@@ -123,6 +124,20 @@ function getImageFile(formData: FormData) {
   return { file: value, extension };
 }
 
+async function optimizeImageForStorage(file: File) {
+  const input = Buffer.from(await file.arrayBuffer());
+  const optimized = await sharp(input)
+    .rotate()
+    .webp({ quality: 82, effort: 4 })
+    .toBuffer();
+
+  return {
+    buffer: optimized,
+    contentType: "image/webp",
+    extension: "webp",
+  };
+}
+
 function storagePathFromUrl(value: string | null) {
   if (!value) return null;
   const marker = "/storage/v1/object/public/product-images/";
@@ -210,10 +225,12 @@ export async function saveHomepageImage(formData: FormData) {
   const image = getImageFile(formData);
   if (![1, 2, 3].includes(slot) || !image) throw new Error("Invalid homepage image");
 
+  const optimizedImage = await optimizeImageForStorage(image.file);
+
   const { data: current, error: currentError } = await supabase.from("homepage_images").select("storage_path").eq("slot", slot).maybeSingle();
   if (currentError) throw new Error("Could not load homepage image");
-  const storagePath = `homepage/slot-${slot}/${randomUUID()}.${image.extension}`;
-  const { error: uploadError } = await supabase.storage.from("homepage-images").upload(storagePath, image.file, { contentType: image.file.type, upsert: false });
+  const storagePath = `homepage/slot-${slot}/${randomUUID()}.${optimizedImage.extension}`;
+  const { error: uploadError } = await supabase.storage.from("homepage-images").upload(storagePath, optimizedImage.buffer, { contentType: optimizedImage.contentType, upsert: false });
   if (uploadError) throw new Error("Could not upload homepage image");
   const { data: publicUrlData } = supabase.storage.from("homepage-images").getPublicUrl(storagePath);
   const { error: saveError } = await supabase.from("homepage_images").upsert({ slot, image_url: publicUrlData.publicUrl, storage_path: storagePath }, { onConflict: "slot" });
@@ -355,8 +372,9 @@ export async function saveProduct(formData: FormData) {
   }
 
   if (image && productId) {
-    const path = `${productId}/${randomUUID()}.${image.extension}`;
-    const { error: uploadError } = await supabase.storage.from("product-images").upload(path, image.file, { contentType: image.file.type, upsert: false });
+    const optimizedImage = await optimizeImageForStorage(image.file);
+    const path = `${productId}/${randomUUID()}.${optimizedImage.extension}`;
+    const { error: uploadError } = await supabase.storage.from("product-images").upload(path, optimizedImage.buffer, { contentType: optimizedImage.contentType, upsert: false });
     if (uploadError) {
       console.error("Product image upload failed", {
         fileName: image.file.name,

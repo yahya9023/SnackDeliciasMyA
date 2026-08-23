@@ -13,7 +13,7 @@ type ProductCardProps = {
 export function ProductCard({ label, title, description, category, placeholder, action, imageUrl }: ProductCardProps) {
   return (
     <article className="product-card">
-      <ImagePlaceholder className="product-card__image" imageUrl={imageUrl} label={placeholder} tone="saffron" />
+      <ImagePlaceholder className="product-card__image" decoding="async" fetchPriority="low" height={700} imageUrl={imageUrl} label={placeholder} loading="lazy" tone="saffron" width={900} />
       <div className="product-card__body">
         <div className="flex items-center justify-between gap-3">
           <span className="eyebrow">{category}</span>
