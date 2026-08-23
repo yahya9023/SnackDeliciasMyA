@@ -79,7 +79,7 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
   };
 
   return (
-    <article className={`menu-product-card ${product.available === false ? "menu-product-card--unavailable" : ""}`}>
+    <article className={`menu-product-card ${product.available === false ? "menu-product-card--unavailable" : ""}`} id={`menu-product-${product.id}`}>
       <div className="menu-product-card__image">
         {product.imageUrl ? (
           <img

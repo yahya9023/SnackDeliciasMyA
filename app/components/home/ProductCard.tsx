@@ -7,10 +7,11 @@ type ProductCardProps = {
   category: string;
   placeholder: string;
   action: string;
+  actionHref?: string;
   imageUrl?: string;
 };
 
-export function ProductCard({ label, title, description, category, placeholder, action, imageUrl }: ProductCardProps) {
+export function ProductCard({ label, title, description, category, placeholder, action, actionHref = "#menu", imageUrl }: ProductCardProps) {
   return (
     <article className="product-card">
       <ImagePlaceholder className="product-card__image" decoding="async" fetchPriority="low" height={700} imageUrl={imageUrl} label={placeholder} loading="lazy" tone="saffron" width={900} />
@@ -21,7 +22,7 @@ export function ProductCard({ label, title, description, category, placeholder, 
         </div>
         <h3>{title}</h3>
         <p>{description}</p>
-        <a className="text-link" href="#menu">{action}<span aria-hidden="true"> ↗</span></a>
+        <a className="text-link" href={actionHref}>{action}<span aria-hidden="true"> ↗</span></a>
       </div>
     </article>
   );
