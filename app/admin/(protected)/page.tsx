@@ -42,7 +42,22 @@ export default async function AdminPage() {
     else whatsappSummary.set(productId, { productId, productName: productNames.get(productId) ?? "Producto eliminado", clickCount: 1, lastClickedAt: String(click.created_at) });
   }
   const whatsappAnalytics = [...whatsappSummary.values()].sort((left, right) => right.clickCount - left.clickCount);
-  const whatsappRecent = (recentWhatsappClicks ?? []).map((click) => ({ productId: String(click.product_id), productName: productNames.get(String(click.product_id)) ?? "Producto eliminado", clickedAt: String(click.created_at) }));
+  const whatsappRecent = (recentWhatsappClicks ?? [])
+    .map((click) => ({ id: String(click.id), productId: String(click.product_id), productName: productNames.get(String(click.product_id)) ?? "Producto eliminado", clickedAt: String(click.created_at) }))
+    .sort((left, right) => {
+      const timestampDifference = Date.parse(right.clickedAt) - Date.parse(left.clickedAt);
+      return timestampDifference || right.id.localeCompare(left.id);
+    })
+    .slice(0, 5);
+  if (process.env.NODE_ENV === "development") {
+    const newestClick = recentWhatsappClicks?.[0] ?? null;
+    console.info("[WhatsApp debug] admin initial recent query", {
+      succeeded: !recentWhatsappClicksError,
+      error: recentWhatsappClicksError ? { code: recentWhatsappClicksError.code, message: recentWhatsappClicksError.message } : null,
+      rowCount: recentWhatsappClicks?.length ?? 0,
+      newestRow: newestClick ? { id: newestClick.id, product_id: newestClick.product_id, created_at: newestClick.created_at } : null,
+    });
+  }
   const paidPayments = (payments ?? []).filter((payment) => payment.status === "paid" && orders?.some((order) => String(order.id) === String(payment.order_id) && order.payment_status === "paid"));
 
   return <AdminDashboard admin={admin} products={products ?? []} categories={categories ?? []} orders={orders ?? []} orderItems={orderItems ?? []} payments={paidPayments} whatsappAnalytics={whatsappAnalytics} whatsappRecent={whatsappRecent} homepageImages={homepageImages ?? []} sauces={sauces ?? []} productSizes={productSizes ?? []} productSauces={productSauces ?? []} businessSettings={businessSettings ?? {}} error={productsError?.message ?? categoriesError?.message ?? ordersError?.message ?? orderItemsError?.message ?? paymentsError?.message ?? whatsappClicksError?.message ?? recentWhatsappClicksError?.message ?? homepageImagesError?.message ?? saucesError?.message ?? productSizesError?.message ?? productSaucesError?.message ?? businessSettingsError?.message ?? ""} />;

@@ -50,6 +50,7 @@ type WhatsAppAnalyticsRow = {
   lastClickedAt: string;
 };
 type WhatsAppRecentRow = {
+  id: string;
   productId: string;
   productName: string;
   clickedAt: string;
@@ -609,6 +610,7 @@ export function AdminDashboard({
           <WhatsAppSection
             analytics={whatsappAnalytics}
             recent={whatsappRecent}
+            products={products}
             onClear={() => setIsClearDialogOpen(true)}
           />
         ) : null}
@@ -1100,12 +1102,105 @@ function SalesSection({
 function WhatsAppSection({
   analytics,
   recent,
+  products,
   onClear,
 }: {
   analytics: WhatsAppAnalyticsRow[];
   recent: WhatsAppRecentRow[];
+  products: AdminRow[];
   onClear: () => void;
 }) {
+  const [liveRecent, setLiveRecent] = useState(recent);
+
+  useEffect(() => {
+    const syncTimer = window.setTimeout(() => setLiveRecent((current) => {
+      if (process.env.NODE_ENV === "development") {
+        console.info("[WhatsApp debug] liveRecent state update", {
+          previousLength: current.length,
+          newLength: recent.length,
+          newestRow: recent[0] ? { id: recent[0].id, productId: recent[0].productId, clickedAt: recent[0].clickedAt } : null,
+        });
+      }
+      return recent;
+    }), 0);
+    return () => window.clearTimeout(syncTimer);
+  }, [recent]);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    let active = true;
+    const productNames = new Map(
+      products.map((product) => [String(product.id), String(product.name_es)]),
+    );
+
+    const sortRecent = (rows: WhatsAppRecentRow[]) => rows
+      .sort((left, right) => {
+        const timestampDifference = Date.parse(right.clickedAt) - Date.parse(left.clickedAt);
+        return timestampDifference || right.id.localeCompare(left.id);
+      })
+      .slice(0, 5);
+
+    const refreshRecent = async () => {
+      if (process.env.NODE_ENV === "development") console.info("[WhatsApp debug] polling executed");
+      const { data, error } = await supabase
+        .from("product_whatsapp_clicks")
+        .select("id, product_id, created_at")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(5);
+      if (process.env.NODE_ENV === "development") {
+        console.info("[WhatsApp debug] polling result", {
+          succeeded: !error,
+          error: error ? { code: error.code, message: error.message } : null,
+          rowCount: data?.length ?? 0,
+          newestRow: data?.[0] ? { id: data[0].id, product_id: data[0].product_id, created_at: data[0].created_at } : null,
+        });
+      }
+      if (!active || error || !data) return;
+      const nextRecent = sortRecent(data.map((click: { id: string; product_id: string; created_at: string }) => ({
+        id: String(click.id),
+        productId: String(click.product_id),
+        productName: productNames.get(String(click.product_id)) ?? "Producto eliminado",
+        clickedAt: String(click.created_at),
+      })));
+      setLiveRecent((current) => {
+        if (process.env.NODE_ENV === "development") console.info("[WhatsApp debug] liveRecent state update", { previousLength: current.length, newLength: nextRecent.length, newestRow: nextRecent[0] ? { id: nextRecent[0].id, productId: nextRecent[0].productId, clickedAt: nextRecent[0].clickedAt } : null });
+        return nextRecent;
+      });
+    };
+
+    const channel = supabase
+      .channel("admin-whatsapp-click-activity")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "product_whatsapp_clicks" }, (payload: RealtimePostgresInsertPayload<Record<string, unknown>>) => {
+        const click = payload.new;
+        const id = String(click.id ?? "");
+        const productId = String(click.product_id ?? "");
+        const clickedAt = String(click.created_at ?? "");
+        if (process.env.NODE_ENV === "development") console.info("[WhatsApp debug] realtime INSERT event", { id, productId, clickedAt });
+        if (!id || !productId || !clickedAt) return;
+        setLiveRecent((current) => {
+          const nextRecent = sortRecent([
+          { id, productId, productName: productNames.get(productId) ?? "Producto eliminado", clickedAt },
+          ...current.filter((item) => item.id !== id),
+          ]);
+          if (process.env.NODE_ENV === "development") console.info("[WhatsApp debug] liveRecent state update", { previousLength: current.length, newLength: nextRecent.length, newestRow: nextRecent[0] ? { id: nextRecent[0].id, productId: nextRecent[0].productId, clickedAt: nextRecent[0].clickedAt } : null });
+          return nextRecent;
+        });
+      })
+      .subscribe((status: string, error?: Error) => {
+        if (process.env.NODE_ENV !== "development") return;
+        if (status === "SUBSCRIBED") console.info("[WhatsApp debug] realtime subscription status", { status });
+        else console.warn("[WhatsApp debug] realtime subscription status", { status, error: error?.message ?? null });
+      });
+
+    const refreshTimer = window.setInterval(() => void refreshRecent(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+      void supabase.removeChannel(channel);
+    };
+  }, [products, recent]);
+
   const totalClicks = analytics.reduce(
     (total, product) => total + product.clickCount,
     0,
@@ -1152,13 +1247,13 @@ function WhatsAppSection({
           <p>No hay clicks de WhatsApp registrados.</p>
         </div>
       )}
-      {recent.length ? (
+      {liveRecent.length ? (
         <div className="admin-data-list admin-data-list--recent">
           <h3>Clicks recientes</h3>
-          {recent.map((click, index) => (
+          {liveRecent.map((click, index) => (
             <article
               className="admin-data-row"
-              key={`${click.productId}-${click.clickedAt}-${index}`}
+              key={click.id || `${click.productId}-${click.clickedAt}-${index}`}
             >
               <div>
                 <strong>{click.productName}</strong>
@@ -1494,6 +1589,9 @@ function ProductManager({
   onSave: ActionRunner;
 }) {
   const editing = products.find((product) => product.id === editingId);
+  const categoryNames = new Map(
+    categories.map((category) => [String(category.id), String(category.name_es)]),
+  );
   return (
     <div className="admin-manager">
       <div className="admin-section-heading">
@@ -1526,41 +1624,74 @@ function ProductManager({
           onClose={() => setEditingId(null)}
         />
       ) : null}
-      <div className="admin-list">
-        {products.map((product) => (
-          <article className="admin-list-row" key={String(product.id)}>
-            <div>
-              <strong>{String(product.name_es)}</strong>
-              <span>
-                {String(product.name_ar)} ·{" "}
-                {product.available ? copy.available : ""}
-              </span>
-            </div>
-            <div className="admin-row-actions">
-              <button
-                onClick={() => setEditingId(String(product.id))}
-                type="button"
-              >
-                {copy.editProduct}
-              </button>
-              <form
-                action={async (formData) => onSave(deleteProduct, formData)}
-              >
-                <input name="id" type="hidden" value={String(product.id)} />
-                <button
-                  onClick={(event) => {
-                    if (!window.confirm(copy.confirmDelete))
-                      event.preventDefault();
-                  }}
-                  type="submit"
-                >
-                  {copy.delete}
-                </button>
-              </form>
-            </div>
-          </article>
-        ))}
-      </div>
+      {products.length ? (
+        <div className="admin-product-grid">
+          {products.map((product) => {
+            const sizes = productSizes
+              .filter((row) => row.product_id === product.id)
+              .map((row) => String(row.size));
+            const imageUrl = typeof product.image_url === "string" ? product.image_url : "";
+            return (
+              <article className="admin-product-card" key={String(product.id)}>
+                <div className="admin-product-card__image">
+                  {imageUrl ? (
+                    <Image
+                      alt={String(product.name_es)}
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 25vw"
+                      src={imageUrl}
+                    />
+                  ) : (
+                    <ImagePlaceholder label="Sin imagen" />
+                  )}
+                </div>
+                <div className="admin-product-card__body">
+                  <div className="admin-product-card__topline">
+                    <span className={product.available ? "admin-status-pill admin-status-pill--available" : "admin-status-pill"}>
+                      {product.available ? copy.available : "No disponible"}
+                    </span>
+                    {product.featured ? <span className="admin-product-card__featured">Destacado</span> : null}
+                  </div>
+                  <h3>{String(product.name_es)}</h3>
+                  <p className="admin-product-card__category">
+                    {categoryNames.get(String(product.category_id)) ?? "Sin categoría"}
+                  </p>
+                  <div className="admin-product-card__meta">
+                    <strong>{product.price_cents == null ? "-" : `${(Number(product.price_cents) / 100).toFixed(2)} €`}</strong>
+                    <span>{sizes.length ? `Tamaños: ${sizes.join(" · ")}` : "Sin tamaños"}</span>
+                  </div>
+                  <div className="admin-row-actions admin-product-card__actions">
+                    <button className="button-primary" onClick={() => setEditingId(String(product.id))} type="button">
+                      {copy.editProduct}
+                    </button>
+                    <form action={async (formData) => onSave(deleteProduct, formData)}>
+                      <input name="id" type="hidden" value={String(product.id)} />
+                      <button
+                        aria-label={`${copy.delete} ${String(product.name_es)}`}
+                        onClick={(event) => {
+                          if (!window.confirm(copy.confirmDelete)) event.preventDefault();
+                        }}
+                        type="submit"
+                      >
+                        {copy.delete}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="admin-product-empty">
+          <div className="admin-product-empty__icon" aria-hidden="true">+</div>
+          <h3>{copy.emptyProducts}</h3>
+          <p>Aún no hay productos en tu menú. Crea el primero para empezar.</p>
+          <button className="button-primary" onClick={() => setEditingId("")} type="button">
+            {copy.addProduct}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -1697,81 +1828,6 @@ function ProductForm({
   );
   const [preview, setPreview] = useState(String(product?.image_url ?? ""));
   const [fileError, setFileError] = useState("");
-  useEffect(() => {
-    const form = document.querySelector<HTMLFormElement>(
-      ".admin-editor.admin-form",
-    );
-    if (!form || form.querySelector("[data-product-image-controls]")) return;
-
-    const controls = document.createElement("div");
-    controls.dataset.productImageControls = "true";
-    controls.className = "admin-product-image-controls";
-    const label = document.createElement("label");
-    label.textContent = product?.image_url
-      ? copy.imageReplace
-      : copy.imageUpload;
-    label.className = "button-primary";
-    const input = document.createElement("input");
-    input.accept = "image/jpeg,image/png,image/webp";
-    input.name = "image_file";
-    input.type = "file";
-    input.addEventListener("change", () => {
-      const file = input.files?.[0];
-      setFileError("");
-      if (!file) return;
-      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-        setFileError(copy.imageTypeError);
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        setFileError(copy.imageSizeError);
-        return;
-      }
-      setPreview(URL.createObjectURL(file));
-    });
-    label.appendChild(input);
-    controls.appendChild(label);
-    if (product?.image_url) {
-      const removeLabel = document.createElement("label");
-      removeLabel.className = "admin-checkbox";
-      const removeInput = document.createElement("input");
-      removeInput.name = "remove_image";
-      removeInput.type = "checkbox";
-      removeLabel.append(
-        removeInput,
-        document.createTextNode(copy.imageRemove),
-      );
-      controls.appendChild(removeLabel);
-    }
-    if (preview) {
-      const image = document.createElement("img");
-      image.alt = copy.imageUpload;
-      image.src = preview;
-      controls.appendChild(image);
-    }
-    form.insertBefore(controls, form.querySelector(".admin-option-field"));
-    return () => controls.remove();
-  }, [
-    copy.imageRemove,
-    copy.imageReplace,
-    copy.imageSizeError,
-    copy.imageTypeError,
-    copy.imageUpload,
-    product?.image_url,
-  ]);
-  useEffect(() => {
-    const controls = document.querySelector<HTMLElement>(
-      "[data-product-image-controls]",
-    );
-    if (!controls || !preview) return;
-    let image = controls.querySelector<HTMLImageElement>("img");
-    if (!image) {
-      image = document.createElement("img");
-      image.alt = copy.imageUpload;
-      controls.appendChild(image);
-    }
-    image.src = preview;
-  }, [copy.imageUpload, preview]);
   return (
     <form
       className="admin-editor admin-form"
@@ -1782,6 +1838,59 @@ function ProductForm({
       }}
     >
       <input name="id" type="hidden" value={String(product?.id ?? "")} />
+      <section className="admin-form-section admin-product-image-section">
+        <div className="admin-form-section__heading">
+          <div>
+            <h3>Imagen del producto</h3>
+            <p>Usa una imagen cuadrada para una presentación consistente.</p>
+          </div>
+          <label className="button-secondary admin-image-upload">
+            {product?.image_url ? copy.imageReplace : copy.imageUpload}
+            <input
+              accept="image/jpeg,image/png,image/webp"
+              name="image_file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                setFileError("");
+                if (!file) return;
+                if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                  setFileError(copy.imageTypeError);
+                  return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                  setFileError(copy.imageSizeError);
+                  return;
+                }
+                setPreview(URL.createObjectURL(file));
+              }}
+              type="file"
+            />
+          </label>
+        </div>
+        <div className="admin-product-image-editor">
+          <div className="admin-product-image-editor__preview">
+            {preview ? <img alt={String(product?.name_es ?? copy.imageUpload)} src={preview} /> : <ImagePlaceholder label="Sin imagen" />}
+          </div>
+          <div className="admin-product-image-editor__details">
+            <strong>{preview ? "Vista previa lista" : "Añade una imagen"}</strong>
+            <span>JPG, PNG o WebP · máximo 5 MB</span>
+            {product?.image_url ? (
+              <label className="admin-checkbox">
+                <input name="remove_image" type="checkbox" />
+                {copy.imageRemove}
+              </label>
+            ) : null}
+            {fileError ? <span className="admin-form-field-error">{fileError}</span> : null}
+          </div>
+        </div>
+      </section>
+      <div className="admin-form-section">
+        <div className="admin-form-section__heading">
+          <div>
+            <h3>Información básica</h3>
+            <p>Define cómo aparece este producto en el menú.</p>
+          </div>
+        </div>
       <label>
         {copy.nameEs}
         <input
@@ -1842,6 +1951,7 @@ function ProductForm({
           type="number"
         />
       </label>
+      </div>
       <fieldset className="admin-option-field">
         <legend>Tiene tamaños</legend>
         {sizeOptions.map((size) => (
@@ -1863,26 +1973,25 @@ function ProductForm({
             {size}
           </label>
         ))}
-        {sizeOptions.map((size) =>
-          enabledSizes.has(size) ? (
-            <label className="admin-size-price" key={`${size}-price`}>
-              <span>Precio {size}</span>
-              <input
-                defaultValue={
-                  sizePriceBySize.get(size) == null
-                    ? ""
-                    : (Number(sizePriceBySize.get(size)) / 100).toFixed(2)
-                }
-                min="0"
-                name={`size_price_${size}`}
-                step="0.01"
-                type="number"
-              />
-            </label>
-          ) : null,
-        )}
+        {sizeOptions.map((size) => (
+          <label className="admin-size-price" key={`${size}-price`}>
+            <span>Precio {size}</span>
+            <input
+              defaultValue={
+                sizePriceBySize.get(size) == null
+                  ? ""
+                  : (Number(sizePriceBySize.get(size)) / 100).toFixed(2)
+              }
+              disabled={!enabledSizes.has(size)}
+              min="0"
+              name={`size_price_${size}`}
+              step="0.01"
+              type="number"
+            />
+          </label>
+        ))}
       </fieldset>
-      <fieldset className="admin-option-field">
+      <fieldset className="admin-option-field admin-sauce-field">
         <legend>Tiene salsas</legend>
         {sauces.map((sauce) => (
           <label className="admin-checkbox" key={String(sauce.id)}>
@@ -1896,31 +2005,23 @@ function ProductForm({
           </label>
         ))}
       </fieldset>
-      <label>
-        {copy.available}
-        <input
-          defaultChecked={product?.available !== false}
-          name="available"
-          type="checkbox"
-        />
-      </label>
-      <label>
-        {copy.featured}
-        <input
-          defaultChecked={product?.featured === true}
-          name="featured"
-          type="checkbox"
-        />
-      </label>
-      <label>
-        {copy.sortOrder}
-        <input
-          defaultValue={String(product?.sort_order ?? 0)}
-          min="0"
-          name="sort_order"
-          type="number"
-        />
-      </label>
+      <div className="admin-form-section admin-form-section--compact">
+        <div className="admin-form-section__heading"><h3>Visibilidad y orden</h3></div>
+        <div className="admin-form-toggle-row">
+          <label>
+            {copy.available}
+            <input defaultChecked={product?.available !== false} name="available" type="checkbox" />
+          </label>
+          <label>
+            {copy.featured}
+            <input defaultChecked={product?.featured === true} name="featured" type="checkbox" />
+          </label>
+        </div>
+        <label>
+          {copy.sortOrder}
+          <input defaultValue={String(product?.sort_order ?? 0)} min="0" name="sort_order" type="number" />
+        </label>
+      </div>
       <div className="admin-editor-actions">
         <button className="button-primary" disabled={pending} type="submit">
           {copy.save}

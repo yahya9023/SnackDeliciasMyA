@@ -125,9 +125,17 @@ export async function trackProductWhatsAppClick(productId: string) {
     return { ok: false, url: "" };
   }
 
-  const { error: insertError } = await client.from("product_whatsapp_clicks").insert({
+  const { data: insertedClick, error: insertError } = await client.from("product_whatsapp_clicks").insert({
     product_id: product.id,
   });
+
+  if (process.env.NODE_ENV === "development") {
+    console.info("[WhatsApp debug] click insert result", {
+      succeeded: !insertError,
+      insertedRow: insertedClick ?? null,
+      error: insertError ? { code: insertError.code, message: insertError.message } : null,
+    });
+  }
 
   if (insertError) {
     console.error("WhatsApp click tracking failed", { code: insertError.code, message: insertError.message });
