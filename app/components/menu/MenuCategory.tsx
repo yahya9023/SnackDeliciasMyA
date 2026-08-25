@@ -22,7 +22,6 @@ export function MenuCategory({ category, products, locale, previewLimit, showVie
     <section className="menu-category" id={`menu-${category.id}`}>
       <div className="menu-category__heading">
         <div>
-          <span className="menu-category__index">{category.id}</span>
           <h3>{category.name[displayLocale]}</h3>
         </div>
         <p>{category.description[displayLocale]}</p>

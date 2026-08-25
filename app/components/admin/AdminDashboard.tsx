@@ -484,11 +484,7 @@ export function AdminDashboard({
           </div>
         </header>
         <div className="admin-push-toggle">
-          {pushPermission === "granted" ? (
-            <div className="admin-push-toggle__status">
-              ✓ Notificaciones de pedidos activadas
-            </div>
-          ) : (
+          {pushPermission !== "granted" ? (
             <button
               className="button-primary"
               disabled={isRegisteringPush}
@@ -499,7 +495,7 @@ export function AdminDashboard({
                 ? "Activando..."
                 : "Activar notificaciones de pedidos"}
             </button>
-          )}
+          ) : null}
           {pushStatus ? (
             <p className="admin-push-toggle__message">{pushStatus}</p>
           ) : null}
