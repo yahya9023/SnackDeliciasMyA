@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "../cart/CartContext";
 import { CartDrawer } from "../cart/CartDrawer";
@@ -60,10 +61,10 @@ export function HomeHeader() {
     <>
       <header className={`site-header ${isSticky ? "site-header--sticky" : ""}`} ref={headerRef}>
         <div className="page-container flex min-h-20 items-center justify-between gap-4">
-          <a className="brand-mark" href="#home" onClick={() => setIsOpen(false)}>
+          <Link className="brand-mark" href="/" onClick={() => setIsOpen(false)}>
             <span className="brand-mark__dot" aria-hidden="true" />
             <span>Snack <b>Delicias</b> MyA</span>
-          </a>
+          </Link>
           <nav className={`site-nav ${isOpen ? "site-nav--open" : ""}`} aria-label={copy.navigation.menu} id="site-navigation">
             {links.map((link) => (
               <a key={link.href} href={link.href} onClick={() => setIsOpen(false)}>{link.label}</a>
