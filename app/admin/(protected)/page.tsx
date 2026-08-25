@@ -28,7 +28,7 @@ export default async function AdminPage() {
     supabase.from("product_whatsapp_clicks").select("id, product_id, created_at").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(5),
     supabase.from("homepage_images").select("id, slot, image_url, storage_path, created_at, updated_at").order("slot"),
     supabase.from("sauces").select("id, name_es, name_ar, available, created_at, updated_at").order("name_es"),
-    supabase.from("product_sizes").select("product_id, size"),
+    supabase.from("product_sizes").select("product_id, size, price_cents"),
     supabase.from("product_sauces").select("product_id, sauce_id"),
     supabase.from("business_settings").select("id, address, latitude, longitude, phone, opening_hours, social_instagram, social_facebook, social_tiktok, social_whatsapp, updated_at").eq("id", 1).maybeSingle(),
   ]);

@@ -21,8 +21,11 @@ async function requireTrustedAdminClient() {
   if (!activeAdmin) throw new Error("Unauthorized");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceRoleKey) throw new Error("Supabase server environment is not configured");
-  return createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (!url || !serviceRoleKey)
+    throw new Error("Supabase server environment is not configured");
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 function invalidInput(message: string): never {
@@ -46,15 +49,22 @@ function integerValue(formData: FormData, key: string) {
   const raw = formData.get(key);
   const value = Number(raw);
   if (raw === null || raw === "") return 0;
-  if (!Number.isInteger(value) || value < 0) invalidInput("Invalid numeric value");
+  if (!Number.isInteger(value) || value < 0)
+    invalidInput("Invalid numeric value");
   return value;
 }
 
-function optionalCoordinate(formData: FormData, key: string, minimum: number, maximum: number) {
+function optionalCoordinate(
+  formData: FormData,
+  key: string,
+  minimum: number,
+  maximum: number,
+) {
   const raw = optionalText(formData, key);
   if (raw === null) return null;
   const value = Number(raw.replace(",", "."));
-  if (!Number.isFinite(value) || value < minimum || value > maximum) invalidInput(`Invalid ${key}`);
+  if (!Number.isFinite(value) || value < minimum || value > maximum)
+    invalidInput(`Invalid ${key}`);
   return value;
 }
 
@@ -63,7 +73,8 @@ function optionalUrl(formData: FormData, key: string) {
   if (!value) return "";
   try {
     const url = new URL(value);
-    if (url.protocol !== "http:" && url.protocol !== "https:") invalidInput(`Invalid ${key}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:")
+      invalidInput(`Invalid ${key}`);
   } catch {
     invalidInput(`Invalid ${key}`);
   }
@@ -74,7 +85,11 @@ function eurosToCents(formData: FormData) {
   const raw = optionalText(formData, "price_euros");
   if (raw === null) return null;
   const value = Number(raw.replace(",", "."));
-  if (!Number.isFinite(value) || value < 0 || Math.round(value * 100) !== value * 100) {
+  if (
+    !Number.isFinite(value) ||
+    value < 0 ||
+    Math.round(value * 100) !== value * 100
+  ) {
     invalidInput("Invalid price");
   }
   return Math.round(value * 100);
@@ -99,8 +114,15 @@ function generateSlugFromText(value: string) {
   return slug || "producto";
 }
 
-async function ensureCategoryExists(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, categoryId: string) {
-  const { data, error } = await supabase.from("categories").select("id").eq("id", categoryId).maybeSingle();
+async function ensureCategoryExists(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  categoryId: string,
+) {
+  const { data, error } = await supabase
+    .from("categories")
+    .select("id")
+    .eq("id", categoryId)
+    .maybeSingle();
   if (error) {
     console.error("Category validation failed", error);
     throw new Error("Could not validate category");
@@ -144,10 +166,15 @@ function storagePathFromUrl(value: string | null) {
   return value.includes(marker) ? value.split(marker)[1] : value;
 }
 
-async function removeStoredImage(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, value: string | null) {
+async function removeStoredImage(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  value: string | null,
+) {
   const path = storagePathFromUrl(value);
   if (!path) return;
-  const { error } = await supabase.storage.from("product-images").remove([path]);
+  const { error } = await supabase.storage
+    .from("product-images")
+    .remove([path]);
   if (error) console.error("Product image cleanup failed", error);
 }
 
@@ -156,10 +183,15 @@ function homepageImageStoragePath(value: string | null) {
   return value;
 }
 
-async function removeHomepageImage(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, storagePath: string | null) {
+async function removeHomepageImage(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  storagePath: string | null,
+) {
   const path = homepageImageStoragePath(storagePath);
   if (!path) return;
-  const { error } = await supabase.storage.from("homepage-images").remove([path]);
+  const { error } = await supabase.storage
+    .from("homepage-images")
+    .remove([path]);
   if (error) console.error("Homepage image cleanup failed", error);
 }
 
@@ -174,8 +206,12 @@ export async function updateOrderStatus(formData: FormData) {
   const supabase = await requireTrustedAdminClient();
   const orderId = requiredText(formData, "order_id");
   const status = requiredText(formData, "status");
-  if (status !== "confirmed" && status !== "cancelled") throw new Error("Invalid order status");
-  const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
+  if (status !== "confirmed" && status !== "cancelled")
+    throw new Error("Invalid order status");
+  const { error } = await supabase
+    .from("orders")
+    .update({ status })
+    .eq("id", orderId);
   if (error) {
     console.error("Order status update failed", error);
     throw new Error("Could not update order status");
@@ -186,19 +222,28 @@ export async function updateOrderStatus(formData: FormData) {
 export async function deleteAllOrders() {
   const supabase = await requireTrustedAdminClient();
 
-  const { error: paymentsError } = await supabase.from("payments").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  const { error: paymentsError } = await supabase
+    .from("payments")
+    .delete()
+    .neq("id", "00000000-0000-0000-0000-000000000000");
   if (paymentsError) {
     console.error("Bulk order payment cleanup failed", paymentsError);
     throw new Error("Could not delete all order payments");
   }
 
-  const { error: itemsError } = await supabase.from("order_items").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  const { error: itemsError } = await supabase
+    .from("order_items")
+    .delete()
+    .neq("id", "00000000-0000-0000-0000-000000000000");
   if (itemsError) {
     console.error("Bulk order item cleanup failed", itemsError);
     throw new Error("Could not delete all order items");
   }
 
-  const { error } = await supabase.from("orders").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  const { error } = await supabase
+    .from("orders")
+    .delete()
+    .neq("id", "00000000-0000-0000-0000-000000000000");
   if (error) {
     console.error("Bulk order deletion failed", error);
     throw new Error("Could not delete all orders");
@@ -210,7 +255,10 @@ export async function deleteAllOrders() {
 export async function deleteAllSales() {
   const supabase = await requireTrustedAdminClient();
 
-  const { error } = await supabase.from("payments").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  const { error } = await supabase
+    .from("payments")
+    .delete()
+    .neq("id", "00000000-0000-0000-0000-000000000000");
   if (error) {
     console.error("Bulk sale deletion failed", error);
     throw new Error("Could not delete all sales");
@@ -223,17 +271,34 @@ export async function saveHomepageImage(formData: FormData) {
   const supabase = await requireAdminClient();
   const slot = Number(formData.get("slot"));
   const image = getImageFile(formData);
-  if (![1, 2, 3].includes(slot) || !image) throw new Error("Invalid homepage image");
+  if (![1, 2, 3].includes(slot) || !image)
+    throw new Error("Invalid homepage image");
 
   const optimizedImage = await optimizeImageForStorage(image.file);
 
-  const { data: current, error: currentError } = await supabase.from("homepage_images").select("storage_path").eq("slot", slot).maybeSingle();
+  const { data: current, error: currentError } = await supabase
+    .from("homepage_images")
+    .select("storage_path")
+    .eq("slot", slot)
+    .maybeSingle();
   if (currentError) throw new Error("Could not load homepage image");
   const storagePath = `homepage/slot-${slot}/${randomUUID()}.${optimizedImage.extension}`;
-  const { error: uploadError } = await supabase.storage.from("homepage-images").upload(storagePath, optimizedImage.buffer, { contentType: optimizedImage.contentType, upsert: false });
+  const { error: uploadError } = await supabase.storage
+    .from("homepage-images")
+    .upload(storagePath, optimizedImage.buffer, {
+      contentType: optimizedImage.contentType,
+      upsert: false,
+    });
   if (uploadError) throw new Error("Could not upload homepage image");
-  const { data: publicUrlData } = supabase.storage.from("homepage-images").getPublicUrl(storagePath);
-  const { error: saveError } = await supabase.from("homepage_images").upsert({ slot, image_url: publicUrlData.publicUrl, storage_path: storagePath }, { onConflict: "slot" });
+  const { data: publicUrlData } = supabase.storage
+    .from("homepage-images")
+    .getPublicUrl(storagePath);
+  const { error: saveError } = await supabase
+    .from("homepage_images")
+    .upsert(
+      { slot, image_url: publicUrlData.publicUrl, storage_path: storagePath },
+      { onConflict: "slot" },
+    );
   if (saveError) {
     await removeHomepageImage(supabase, storagePath);
     throw new Error("Could not save homepage image");
@@ -246,8 +311,17 @@ export async function saveHomepageImage(formData: FormData) {
 export async function saveBusinessSettings(formData: FormData) {
   const supabase = await requireAdminClient();
   const phone = optionalText(formData, "phone") ?? "";
-  if (phone && !/^[+\d][\d\s().-]{5,24}$/.test(phone)) invalidInput("Invalid phone");
-  const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+  if (phone && !/^[+\d][\d\s().-]{5,24}$/.test(phone))
+    invalidInput("Invalid phone");
+  const days = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+  ];
   const openingHours = days.map((day) => ({
     day,
     enabled: formData.get(`hours_${day}_enabled`) === "on",
@@ -256,18 +330,21 @@ export async function saveBusinessSettings(formData: FormData) {
     splitOpen: String(formData.get(`hours_${day}_split_open`) ?? ""),
     splitClose: String(formData.get(`hours_${day}_split_close`) ?? ""),
   }));
-  const { error } = await supabase.from("business_settings").upsert({
-    id: 1,
-    address: optionalText(formData, "address") ?? "",
-    latitude: optionalCoordinate(formData, "latitude", -90, 90),
-    longitude: optionalCoordinate(formData, "longitude", -180, 180),
-    phone,
-    opening_hours: openingHours,
-    social_instagram: optionalUrl(formData, "social_instagram"),
-    social_facebook: optionalUrl(formData, "social_facebook"),
-    social_tiktok: optionalUrl(formData, "social_tiktok"),
-    social_whatsapp: optionalText(formData, "social_whatsapp") ?? "",
-  }, { onConflict: "id" });
+  const { error } = await supabase.from("business_settings").upsert(
+    {
+      id: 1,
+      address: optionalText(formData, "address") ?? "",
+      latitude: optionalCoordinate(formData, "latitude", -90, 90),
+      longitude: optionalCoordinate(formData, "longitude", -180, 180),
+      phone,
+      opening_hours: openingHours,
+      social_instagram: optionalUrl(formData, "social_instagram"),
+      social_facebook: optionalUrl(formData, "social_facebook"),
+      social_tiktok: optionalUrl(formData, "social_tiktok"),
+      social_whatsapp: optionalText(formData, "social_whatsapp") ?? "",
+    },
+    { onConflict: "id" },
+  );
   if (error) {
     console.error("Business settings mutation failed", error);
     throw new Error("Could not save business settings");
@@ -280,9 +357,16 @@ export async function deleteHomepageImage(formData: FormData) {
   const supabase = await requireAdminClient();
   const slot = Number(formData.get("slot"));
   if (![1, 2, 3].includes(slot)) throw new Error("Invalid homepage image");
-  const { data: current, error: lookupError } = await supabase.from("homepage_images").select("storage_path").eq("slot", slot).maybeSingle();
+  const { data: current, error: lookupError } = await supabase
+    .from("homepage_images")
+    .select("storage_path")
+    .eq("slot", slot)
+    .maybeSingle();
   if (lookupError) throw new Error("Could not load homepage image");
-  const { error } = await supabase.from("homepage_images").delete().eq("slot", slot);
+  const { error } = await supabase
+    .from("homepage_images")
+    .delete()
+    .eq("slot", slot);
   if (error) throw new Error("Could not delete homepage image");
   await removeHomepageImage(supabase, current?.storage_path ?? null);
   revalidatePath("/admin");
@@ -291,9 +375,15 @@ export async function deleteHomepageImage(formData: FormData) {
 
 export async function clearWhatsAppAnalytics() {
   const supabase = await requireAdminClient();
-  const { error } = await supabase.from("product_whatsapp_clicks").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  const { error } = await supabase
+    .from("product_whatsapp_clicks")
+    .delete()
+    .neq("id", "00000000-0000-0000-0000-000000000000");
   if (error) {
-    console.error("WhatsApp analytics deletion failed", { code: error.code, message: error.message });
+    console.error("WhatsApp analytics deletion failed", {
+      code: error.code,
+      message: error.message,
+    });
     throw new Error("Could not clear WhatsApp analytics");
   }
   revalidatePath("/admin");
@@ -304,17 +394,22 @@ export async function saveProduct(formData: FormData) {
   const id = optionalText(formData, "id");
   const image = getImageFile(formData);
   const removeImage = formData.get("remove_image") === "on";
-  const suppliedSlug = optionalText(formData, "slug");
-  let generatedSlug = validSlug(generateSlugFromText(requiredText(formData, "name_es")));
+  let generatedSlug = validSlug(
+    generateSlugFromText(requiredText(formData, "name_es")),
+  );
   let previousImageUrl: string | null = null;
   if (id) {
-    const { data, error } = await supabase.from("products").select("image_url, slug").eq("id", id).maybeSingle();
+    const { data, error } = await supabase
+      .from("products")
+      .select("image_url, slug")
+      .eq("id", id)
+      .maybeSingle();
     if (error) {
       console.error("Product image lookup failed", error);
       throw new Error("Could not load product image");
     }
     previousImageUrl = data?.image_url ?? null;
-    if (!suppliedSlug && data?.slug) {
+    if (data?.slug) {
       generatedSlug = data.slug;
     }
   }
@@ -324,7 +419,7 @@ export async function saveProduct(formData: FormData) {
     name_ar: requiredText(formData, "name_ar"),
     description_es: requiredText(formData, "description_es"),
     description_ar: requiredText(formData, "description_ar"),
-    slug: validSlug(suppliedSlug ?? generatedSlug),
+    slug: validSlug(generatedSlug),
     price_cents: eurosToCents(formData),
     image_url: previousImageUrl,
     available: formData.get("available") === "on",
@@ -332,25 +427,64 @@ export async function saveProduct(formData: FormData) {
     sort_order: integerValue(formData, "sort_order"),
   };
   await ensureCategoryExists(supabase, payload.category_id);
-  const sizes = formData.getAll("sizes").filter((value): value is string => value === "M" || value === "L" || value === "XL");
-  const sauceIds = formData.getAll("sauce_ids").filter((value): value is string => typeof value === "string" && value.length > 0);
+  const sizes = formData
+    .getAll("sizes")
+    .filter(
+      (value): value is string =>
+        value === "M" || value === "L" || value === "XL",
+    );
+  const sizePriceBySize = new Map<string, number | null>();
+  for (const size of ["M", "L", "XL"] as const) {
+    if (!sizes.includes(size)) continue;
+    const rawPrice = optionalText(formData, `size_price_${size}`);
+    if (rawPrice === null) {
+      sizePriceBySize.set(size, null);
+      continue;
+    }
+    const value = Number(rawPrice.replace(",", "."));
+    if (
+      !Number.isFinite(value) ||
+      value < 0 ||
+      Math.round(value * 100) !== value * 100
+    ) {
+      invalidInput(`Invalid ${size} price`);
+    }
+    sizePriceBySize.set(size, Math.round(value * 100));
+  }
+  const sauceIds = formData
+    .getAll("sauce_ids")
+    .filter(
+      (value): value is string => typeof value === "string" && value.length > 0,
+    );
   if (new Set(sizes).size !== sizes.length) invalidInput("Invalid sizes");
-  if (new Set(sauceIds).size !== sauceIds.length) invalidInput("Invalid sauces");
+  if (new Set(sauceIds).size !== sauceIds.length)
+    invalidInput("Invalid sauces");
   if (sauceIds.length) {
-    const { data: sauces, error: sauceError } = await supabase.from("sauces").select("id").in("id", sauceIds);
-    if (sauceError || (sauces ?? []).length !== sauceIds.length) invalidInput("Invalid sauces");
+    const { data: sauces, error: sauceError } = await supabase
+      .from("sauces")
+      .select("id")
+      .in("id", sauceIds);
+    if (sauceError || (sauces ?? []).length !== sauceIds.length)
+      invalidInput("Invalid sauces");
   }
   if (removeImage && !image) payload.image_url = null;
 
   let productId = id;
   if (id) {
-    const { error } = await supabase.from("products").update(payload).eq("id", id);
+    const { error } = await supabase
+      .from("products")
+      .update(payload)
+      .eq("id", id);
     if (error) {
       console.error("Product mutation failed", error);
       throw new Error("Could not save product");
     }
   } else {
-    const { data, error } = await supabase.from("products").insert(payload).select("id").single();
+    const { data, error } = await supabase
+      .from("products")
+      .insert(payload)
+      .select("id")
+      .single();
     if (error || !data) {
       console.error("Product creation failed", error);
       throw new Error("Could not save product");
@@ -359,22 +493,64 @@ export async function saveProduct(formData: FormData) {
   }
 
   if (!productId) throw new Error("Could not save product");
-  const { error: clearSizesError } = await supabase.from("product_sizes").delete().eq("product_id", productId);
-  const { error: clearSaucesError } = await supabase.from("product_sauces").delete().eq("product_id", productId);
-  if (clearSizesError || clearSaucesError) throw new Error("Could not save product options");
+  const { error: clearSizesError } = await supabase
+    .from("product_sizes")
+    .delete()
+    .eq("product_id", productId);
+  const { error: clearSaucesError } = await supabase
+    .from("product_sauces")
+    .delete()
+    .eq("product_id", productId);
+  if (clearSizesError || clearSaucesError)
+    throw new Error("Could not save product options");
   if (sizes.length) {
-    const { error } = await supabase.from("product_sizes").insert(sizes.map((size) => ({ product_id: productId, size })));
-    if (error) throw new Error("Could not save product sizes");
+    const sizeRows = sizes.map((size) => ({
+      product_id: productId,
+      size,
+      price_cents: sizePriceBySize.get(size) ?? null,
+    }));
+    const { error } = await supabase.from("product_sizes").insert(sizeRows);
+    if (error) {
+      console.error("Product size insert failed", {
+        code: error.code,
+        message: error.message,
+        productId,
+        sizes,
+      });
+      if (
+        error.code === "42703" ||
+        /column.*price_cents|price_cents.*column/i.test(error.message)
+      ) {
+        throw new Error(
+          process.env.NODE_ENV === "development"
+            ? "Database migration missing: product_sizes.price_cents must exist. Apply supabase/migrations/20260825000100_size_price_support.sql."
+            : "Could not save product sizes",
+        );
+      }
+      throw new Error("Could not save product sizes");
+    }
   }
   if (sauceIds.length) {
-    const { error } = await supabase.from("product_sauces").insert(sauceIds.map((sauceId) => ({ product_id: productId, sauce_id: sauceId })));
+    const { error } = await supabase
+      .from("product_sauces")
+      .insert(
+        sauceIds.map((sauceId) => ({
+          product_id: productId,
+          sauce_id: sauceId,
+        })),
+      );
     if (error) throw new Error("Could not save product sauces");
   }
 
   if (image && productId) {
     const optimizedImage = await optimizeImageForStorage(image.file);
     const path = `${productId}/${randomUUID()}.${optimizedImage.extension}`;
-    const { error: uploadError } = await supabase.storage.from("product-images").upload(path, optimizedImage.buffer, { contentType: optimizedImage.contentType, upsert: false });
+    const { error: uploadError } = await supabase.storage
+      .from("product-images")
+      .upload(path, optimizedImage.buffer, {
+        contentType: optimizedImage.contentType,
+        upsert: false,
+      });
     if (uploadError) {
       console.error("Product image upload failed", {
         fileName: image.file.name,
@@ -384,12 +560,19 @@ export async function saveProduct(formData: FormData) {
         message: uploadError.message,
       });
       if (!id) await supabase.from("products").delete().eq("id", productId);
-      throw new Error(process.env.NODE_ENV === "development"
-        ? `Storage upload failed: ${uploadError.message} | file=${image.file.name} | type=${image.file.type} | size=${image.file.size} | path=${path}`
-        : "Could not upload product image");
+      throw new Error(
+        process.env.NODE_ENV === "development"
+          ? `Storage upload failed: ${uploadError.message} | file=${image.file.name} | type=${image.file.type} | size=${image.file.size} | path=${path}`
+          : "Could not upload product image",
+      );
     }
-    const { data: publicUrlData } = supabase.storage.from("product-images").getPublicUrl(path);
-    const { error: imageUpdateError } = await supabase.from("products").update({ image_url: publicUrlData.publicUrl }).eq("id", productId);
+    const { data: publicUrlData } = supabase.storage
+      .from("product-images")
+      .getPublicUrl(path);
+    const { error: imageUpdateError } = await supabase
+      .from("products")
+      .update({ image_url: publicUrlData.publicUrl })
+      .eq("id", productId);
     if (imageUpdateError) {
       await removeStoredImage(supabase, publicUrlData.publicUrl);
       if (!id) await supabase.from("products").delete().eq("id", productId);
@@ -407,7 +590,11 @@ export async function saveProduct(formData: FormData) {
 export async function deleteProduct(formData: FormData) {
   const supabase = await requireAdminClient();
   const id = requiredText(formData, "id");
-  const { data: product, error: lookupError } = await supabase.from("products").select("image_url").eq("id", id).maybeSingle();
+  const { data: product, error: lookupError } = await supabase
+    .from("products")
+    .select("image_url")
+    .eq("id", id)
+    .maybeSingle();
   if (lookupError) {
     console.error("Product lookup failed", lookupError);
     throw new Error("Could not delete product");
@@ -447,7 +634,10 @@ export async function saveCategory(formData: FormData) {
 export async function deleteCategory(formData: FormData) {
   const supabase = await requireAdminClient();
   const id = requiredText(formData, "id");
-  const { count, error: countError } = await supabase.from("products").select("id", { count: "exact", head: true }).eq("category_id", id);
+  const { count, error: countError } = await supabase
+    .from("products")
+    .select("id", { count: "exact", head: true })
+    .eq("category_id", id);
   if (countError) {
     console.error("Category product check failed", countError);
     throw new Error("Could not verify category dependencies");
@@ -486,7 +676,10 @@ export async function saveSauce(formData: FormData) {
 export async function deleteSauce(formData: FormData) {
   const supabase = await requireAdminClient();
   const id = requiredText(formData, "id");
-  const { error } = await supabase.from("sauces").update({ available: false }).eq("id", id);
+  const { error } = await supabase
+    .from("sauces")
+    .update({ available: false })
+    .eq("id", id);
   if (error) throw new Error("Could not deactivate sauce");
   revalidatePath("/admin");
   revalidatePath("/");

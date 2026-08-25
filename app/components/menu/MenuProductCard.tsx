@@ -35,6 +35,8 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
   const noSauceSelected = selectedSauceId === NO_SAUCE_VALUE;
   const assignedSauces = product.sauces?.filter((sauce) => sauce.name.es !== "Sin salsas") ?? [];
   const selectedSauce = assignedSauces.find((sauce) => sauce.id === selectedSauceId);
+  const selectedPriceCents = selectedSize ? (product.sizePrices?.[selectedSize] ?? product.price) : product.price;
+  const currentUnitPriceCents = selectedSize ? (product.sizePrices?.[selectedSize] ?? product.price ?? 0) : (product.price ?? 0);
 
   const handleWhatsAppClick = async () => {
     if (!product.databaseId) {
@@ -98,11 +100,11 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
       <div className="menu-product-card__body">
         <div className="menu-product-card__meta">
           <span>{product.featured ? featuredLabel : ""}</span>
-          {product.price !== undefined ? <span>{formatPrice(product.price)}</span> : null}
+          {selectedPriceCents !== undefined ? <span>{formatPrice(selectedPriceCents)}</span> : product.price !== undefined ? <span>{formatPrice(product.price)}</span> : null}
         </div>
         <h3>{name}</h3>
         <p>{description}</p>
-        {product.sizes?.length ? <fieldset className="menu-product-card__options"><legend>{copy.menu.size}</legend><div className="menu-product-card__choices">{product.sizes.map((size) => <label key={size}><input checked={selectedSize === size} name={`size-${product.id}`} onChange={() => setSelectedSize(size)} type="radio" value={size} /><span>{size}</span></label>)}</div></fieldset> : null}
+        {product.sizes?.length ? <fieldset className="menu-product-card__options"><legend>{copy.menu.size}</legend><div className="menu-product-card__choices">{product.sizes.map((size) => <label key={size}><input checked={selectedSize === size} name={`size-${product.id}`} onChange={() => setSelectedSize(size)} type="radio" value={size} /><span>{size} {formatPrice(product.sizePrices?.[size] ?? product.price)}</span></label>)}</div></fieldset> : null}
         {assignedSauces.length ? <label className="menu-product-card__sauce">{copy.menu.sauce}<select onChange={(event) => setSelectedSauceId(event.target.value)} value={selectedSauceId ?? ""}><option value="">{copy.menu.chooseSauce}</option>{assignedSauces.map((sauce) => <option key={sauce.id} value={sauce.id}>{sauce.name[locale]}</option>)}<option value={NO_SAUCE_VALUE}>Sin salsas</option></select></label> : null}
         {product.available === false ? <span className="menu-product-card__unavailable">{unavailableLabel}</span> : (
           <div className="menu-product-card__actions">
@@ -113,7 +115,7 @@ export function MenuProductCard({ product, locale, featuredLabel, unavailableLab
                 productId: product.databaseId,
                 nameEs: product.name.es,
                 nameAr: product.name.ar,
-                unitPriceCents: product.price ?? 0,
+                unitPriceCents: currentUnitPriceCents,
                 size: selectedSize,
                 sauceId: selectedSauce?.id,
                 sauceNameEs: selectedSauce?.name.es,

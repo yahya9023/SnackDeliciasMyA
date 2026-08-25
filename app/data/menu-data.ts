@@ -1,10 +1,4 @@
-export type MenuCategoryId =
-  | "moroccan"
-  | "sweets"
-  | "tacos"
-  | "burgers"
-  | "pizza"
-  | "drinks";
+export type MenuCategoryId = string;
 
 export type MenuProduct = {
   id: string;
@@ -13,6 +7,7 @@ export type MenuProduct = {
   description: { es: string; ar: string };
   category: MenuCategoryId;
   price?: number;
+  sizePrices?: Partial<Record<ProductSize, number>>;
   image?: string;
   imageUrl?: string;
   available?: boolean;
@@ -26,6 +21,7 @@ export type ProductSauce = { id: string; name: { es: string; ar: string } };
 
 export type MenuCategory = {
   id: MenuCategoryId;
+  slug?: string;
   name: { es: string; ar: string };
   description: { es: string; ar: string };
   tone: string;

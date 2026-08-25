@@ -183,13 +183,21 @@ export async function createWebsiteOrder(formData: FormData) {
 
   const productMap = new Map(products.map((product) => [product.id, product]));
   const [{ data: productSizes, error: sizesError }, { data: productSauces, error: saucesError }] = await Promise.all([
-    client.from("product_sizes").select("product_id, size").in("product_id", productIds),
+    client.from("product_sizes").select("product_id, size, price_cents").in("product_id", productIds),
     client.from("product_sauces").select("product_id, sauce_id, sauces(id, name_es, name_ar, available)").in("product_id", productIds),
   ]);
   if (sizesError || saucesError) throw new Error("PRODUCT_LOOKUP_FAILED");
   const sizesByProduct = new Map<string, string[]>();
+  const sizePriceByProduct = new Map<string, Map<string, number>>();
   for (const entry of productSizes ?? []) {
-    if (typeof entry.product_id === "string" && typeof entry.size === "string") sizesByProduct.set(entry.product_id, [...(sizesByProduct.get(entry.product_id) ?? []), entry.size]);
+    if (typeof entry.product_id === "string" && typeof entry.size === "string") {
+      sizesByProduct.set(entry.product_id, [...(sizesByProduct.get(entry.product_id) ?? []), entry.size]);
+      const sizePriceMap = sizePriceByProduct.get(entry.product_id) ?? new Map<string, number>();
+      if (typeof entry.price_cents === "number" && Number.isInteger(entry.price_cents) && entry.price_cents >= 0) {
+        sizePriceMap.set(entry.size, entry.price_cents);
+      }
+      sizePriceByProduct.set(entry.product_id, sizePriceMap);
+    }
   }
   const saucesByProduct = new Map<string, Map<string, { name_es: string; name_ar: string }>>();
   for (const entry of productSauces ?? []) {
@@ -218,8 +226,8 @@ export async function createWebsiteOrder(formData: FormData) {
       throw new Error("PRODUCT_UNAVAILABLE");
     }
 
-    const unitPriceCents = Number(product.price_cents);
-    if (!Number.isInteger(unitPriceCents) || unitPriceCents < 0) {
+    const fallbackUnitPriceCents = Number(product.price_cents);
+    if (!Number.isInteger(fallbackUnitPriceCents) || fallbackUnitPriceCents < 0) {
       throw new Error("PRICE_INVALID");
     }
 
@@ -236,14 +244,18 @@ export async function createWebsiteOrder(formData: FormData) {
     if ((availableSizes.length > 0 && (!requestedSize || !availableSizes.includes(requestedSize))) || (availableSizes.length === 0 && requestedSize)) throw new Error("SIZE_INVALID");
     if ((availableSauces.size > 0 && !noSauceSelected && (!requestedSauceId || !availableSauces.has(requestedSauceId))) || (availableSauces.size === 0 && (requestedSauceId || noSauceSelected)) || (noSauceSelected && requestedSauceId)) throw new Error("SAUCE_INVALID");
     const sauce = requestedSauceId ? availableSauces.get(requestedSauceId) : undefined;
+    const sizePriceCents = requestedSize ? (sizePriceByProduct.get(productId)?.get(requestedSize) ?? fallbackUnitPriceCents) : fallbackUnitPriceCents;
+    if (!Number.isInteger(sizePriceCents) || sizePriceCents < 0) {
+      throw new Error("PRICE_INVALID");
+    }
 
     return {
       productId,
       quantity: safeQuantity,
       nameEs: String(product.name_es ?? ""),
       nameAr: String(product.name_ar ?? ""),
-      unitPriceCents,
-      subtotalCents: unitPriceCents * safeQuantity,
+      unitPriceCents: sizePriceCents,
+      subtotalCents: sizePriceCents * safeQuantity,
       size: requestedSize,
       sauceId: requestedSauceId,
       sauceNameEs: noSauceSelected ? "Sin salsas" : sauce?.name_es ?? null,
