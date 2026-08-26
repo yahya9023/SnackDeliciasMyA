@@ -631,14 +631,36 @@ export async function deleteProduct(formData: FormData) {
 export async function saveCategory(formData: FormData) {
   const supabase = await requireAdminClient();
   const id = optionalText(formData, "id");
+  let currentCategory: { description_es: string | null; description_ar: string | null; slug: string | null } | null = null;
+
+  if (id) {
+    const { data, error } = await supabase
+      .from("categories")
+      .select("description_es, description_ar, slug")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) {
+      console.error("Category lookup failed", error);
+      throw new Error("Could not save category");
+    }
+    currentCategory = data;
+  }
+
+  const generatedSlug = validSlug(
+    optionalText(formData, "slug") ??
+      currentCategory?.slug ??
+      generateSlugFromText(requiredText(formData, "name_es")),
+  );
+
   const payload = {
     name_es: requiredText(formData, "name_es"),
     name_ar: requiredText(formData, "name_ar"),
-    description_es: requiredText(formData, "description_es"),
-    description_ar: requiredText(formData, "description_ar"),
-    slug: validSlug(requiredText(formData, "slug")),
+    description_es: optionalText(formData, "description_es") ?? currentCategory?.description_es ?? "",
+    description_ar: optionalText(formData, "description_ar") ?? currentCategory?.description_ar ?? "",
+    slug: generatedSlug,
     sort_order: integerValue(formData, "sort_order"),
   };
+
   const result = id
     ? await supabase.from("categories").update(payload).eq("id", id)
     : await supabase.from("categories").insert(payload);

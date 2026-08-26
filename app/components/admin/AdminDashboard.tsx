@@ -2429,32 +2429,10 @@ function CategoryForm({
       className="admin-editor admin-form"
       onSubmit={(event) => {
         event.preventDefault();
-        const form = event.currentTarget;
-        const slugInput = form.querySelector<HTMLInputElement>('input[name="slug"]');
-        const rawName = String(new FormData(form).get("name_es") ?? "");
-        const generatedSlug =
-          rawName
-            .toLowerCase()
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-+|-+$/g, "")
-            .slice(0, 80) || "categoria";
-        if (slugInput) {
-          slugInput.value = String(category?.slug ?? generatedSlug);
-          if (!category?.slug) {
-            slugInput.value = generatedSlug;
-          }
-        }
-        onSave(saveCategory, new FormData(form));
+        onSave(saveCategory, new FormData(event.currentTarget));
       }}
     >
       <input name="id" type="hidden" value={String(category?.id ?? "")} />
-      <input
-        name="slug"
-        type="hidden"
-        value={String(category?.slug ?? "")}
-      />
       <label>
         {copy.nameEs}
         <input
@@ -2468,22 +2446,6 @@ function CategoryForm({
         <input
           defaultValue={String(category?.name_ar ?? "")}
           name="name_ar"
-          required
-        />
-      </label>
-      <label>
-        {copy.descriptionEs}
-        <textarea
-          defaultValue={String(category?.description_es ?? "")}
-          name="description_es"
-          required
-        />
-      </label>
-      <label>
-        {copy.descriptionAr}
-        <textarea
-          defaultValue={String(category?.description_ar ?? "")}
-          name="description_ar"
           required
         />
       </label>
