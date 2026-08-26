@@ -2429,10 +2429,32 @@ function CategoryForm({
       className="admin-editor admin-form"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave(saveCategory, new FormData(event.currentTarget));
+        const form = event.currentTarget;
+        const slugInput = form.querySelector<HTMLInputElement>('input[name="slug"]');
+        const rawName = String(new FormData(form).get("name_es") ?? "");
+        const generatedSlug =
+          rawName
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 80) || "categoria";
+        if (slugInput) {
+          slugInput.value = String(category?.slug ?? generatedSlug);
+          if (!category?.slug) {
+            slugInput.value = generatedSlug;
+          }
+        }
+        onSave(saveCategory, new FormData(form));
       }}
     >
       <input name="id" type="hidden" value={String(category?.id ?? "")} />
+      <input
+        name="slug"
+        type="hidden"
+        value={String(category?.slug ?? "")}
+      />
       <label>
         {copy.nameEs}
         <input
@@ -2462,15 +2484,6 @@ function CategoryForm({
         <textarea
           defaultValue={String(category?.description_ar ?? "")}
           name="description_ar"
-          required
-        />
-      </label>
-      <label>
-        {copy.slug}
-        <input
-          defaultValue={String(category?.slug ?? "")}
-          name="slug"
-          pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
           required
         />
       </label>
