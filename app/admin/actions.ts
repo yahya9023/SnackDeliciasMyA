@@ -596,14 +596,33 @@ export async function deleteProduct(formData: FormData) {
     .eq("id", id)
     .maybeSingle();
   if (lookupError) {
-    console.error("Product lookup failed", lookupError);
+    console.error("Product lookup failed", { productId: id, error: lookupError });
     throw new Error("Could not delete product");
   }
+
+  const cleanupSteps = [
+    supabase.from("product_sizes").delete().eq("product_id", id),
+    supabase.from("product_sauces").delete().eq("product_id", id),
+    supabase.from("product_whatsapp_clicks").delete().eq("product_id", id),
+    supabase.from("order_items").update({ product_id: null }).eq("product_id", id),
+  ];
+
+  const cleanupResults = await Promise.all(cleanupSteps);
+  const failedCleanup = cleanupResults.find((result) => result.error);
+  if (failedCleanup?.error) {
+    console.error("Product deletion cleanup failed", {
+      productId: id,
+      error: failedCleanup.error,
+    });
+    throw new Error("Could not delete product");
+  }
+
   const { error } = await supabase.from("products").delete().eq("id", id);
   if (error) {
-    console.error("Product deletion failed", error);
+    console.error("Product deletion failed", { productId: id, error });
     throw new Error("Could not delete product");
   }
+
   if (product?.image_url) await removeStoredImage(supabase, product.image_url);
   revalidatePath("/admin");
   revalidatePath("/");
